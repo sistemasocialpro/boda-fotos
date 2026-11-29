@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proyector · Álbum de la boda</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root { --oro: #d9c08a; --oro2: #b8964f; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0d0b08; overflow: hidden; cursor: none; }
+    body.cursor { cursor: default; }
+    .capa {
+      position: absolute; inset: 0; opacity: 0;
+      transition: opacity 1.6s ease;
+    }
+    .capa.visible { opacity: 1; }
+    .capa .fondo {
+      position: absolute; inset: -40px; background-size: cover; background-position: center;
+      filter: blur(40px) brightness(.45); transform: scale(1.1);
+    }
+    .capa img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+      transform: scale(1.0); transition: transform 7s ease-out;
+    }
+    .capa.visible img { transform: scale(1.04); }
+
+    .marca {
+      position: absolute; top: 3vh; right: 3vw; text-align: right; z-index: 5;
+      color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.6);
+    }
+    .marca .nombres { font-family: "Great Vibes", cursive; font-size: 5vh; color: var(--oro); line-height: 1.1; }
+    .marca .fecha { font-family: "Cormorant Garamond", serif; font-size: 2.2vh; letter-spacing: .2em; opacity: .85; }
+
+    .autor {
+      position: absolute; bottom: 4vh; left: 50%; transform: translateX(-50%) translateY(10px);
+      z-index: 5; padding: 1.2vh 3vh; border-radius: 999px;
+      background: rgba(0,0,0,.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(217,192,138,.4);
+      color: #fff; font-family: "Cormorant Garamond", serif; font-size: 3.2vh; white-space: nowrap;
+      opacity: 0; transition: opacity .8s, transform .8s;
+    }
+    .autor.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .autor .reto { color: var(--oro); font-style: italic; }
+
+    .qr {
+      position: absolute; bottom: 3vh; left: 3vw; z-index: 5; text-align: center;
+      background: #fff; padding: 1.2vh; border-radius: 1.4vh; box-shadow: 0 6px 30px rgba(0,0,0,.4);
+    }
+    .qr #qrcode img, .qr #qrcode canvas { width: 14vh !important; height: 14vh !important; display: block; }
+    .qr span { display: block; font-family: "Montserrat", sans-serif; font-size: 1.4vh; color: #5a4a2a; margin-top: .8vh; font-weight: 600; }
+
+    .espera {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: #fff; text-align: center; z-index: 4;
+      background: radial-gradient(circle at center, #2a2318, #0d0b08 70%);
+      transition: opacity 1s;
+    }
+    .espera.oculta { opacity: 0; pointer-events: none; }
+    .espera h1 { font-family: "Great Vibes", cursive; font-weight: 400; font-size: 14vh; color: var(--oro); margin: 0; }
+    .espera p { font-family: "Cormorant Garamond", serif; font-size: 4vh; margin: 2vh 0 0; opacity: .9; }
+    .espera small { font-family: "Montserrat", sans-serif; font-size: 2vh; opacity: .6; margin-top: 3vh; }
+
+    .ayuda {
+      position: absolute; top: 3vh; left: 3vw; z-index: 6; color: #fff; font-family: "Montserrat", sans-serif;
+      font-size: 14px; background: rgba(0,0,0,.5); padding: 10px 14px; border-radius: 10px;
+      opacity: 0; transition: opacity .3s; pointer-events: none;
+    }
+    body.cursor .ayuda { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="capa" id="capaA"><div class="fondo"></div><img alt=""></div>
+  <div class="capa" id="capaB"><div class="fondo"></div><img alt=""></div>
+
+  <div class="espera" id="espera">
+    <h1 id="esperaNombres"></h1>
+    <p>Esperando las primeras fotos…</p>
+    <small id="esperaEstado">Conectando con el álbum</small>
+  </div>
+
+  <div class="marca">
+    <div class="nombres" id="marcaNombres"></div>
+    <div class="fecha" id="marcaFecha"></div>
+  </div>
+
+  <div class="autor" id="autor"></div>
+
+  <div class="qr"><div id="qrcode"></div><span>¡Comparte tus fotos!</span></div>
+
+  <div class="ayuda">Haz clic o presiona <b>F</b> para pantalla completa · <b>→</b> siguiente foto</div>
+
+  <script src="config.js"></script>
+  <script>
+  (function () {
+    "use strict";
+    const ROTACION_MS = 6000;
+    const REFRESCO_MS = 20000;
+
+    const nombres = BODA.novia + " & " + BODA.novio;
+    document.getElementById("marcaNombres").textContent = nombres;
+    document.getElementById("marcaFecha").textContent = BODA.fecha;
+    document.getElementById("esperaNombres").textContent = nombres;
+    try {
+      new QRCode(document.getElementById("qrcode"), { text: BODA.urlPublica, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
+    } catch (e) { document.querySelector(".qr").style.display = "none"; }
+
+    let todas = [];          // [{id, nombre, fecha, reto}]
+    const conocidas = new Set();
+    let prioridad = [];      // fotos nuevas pendientes de mostrar
+    let indice = -1;
+    let capaActiva = "capaB";
+    let temporizador = null;
+    let primeraCarga = true;
+
+    const thumb = (id) => "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w1920";
+
+    async function refrescar() {
+      try {
+        const res = await fetch(SCRIPT_URL + "?accion=listar&t=" + Date.now(), { redirect: "follow" });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || "error");
+        const fotos = json.fotos || []; // de la más nueva a la más vieja
+        const nuevas = [];
+        fotos.forEach((f) => {
+          if (!conocidas.has(f.id)) {
+            conocidas.add(f.id);
+            nuevas.push(f);
+          }
+        });
+        if (nuevas.length) {
+          if (primeraCarga) {
+            todas = fotos.slice();
+          } else {
+            // Las nuevas van al frente de la cola de prioridad (la más nueva primero)
+            prioridad = nuevas.concat(prioridad);
+            todas = nuevas.concat(todas);
+            indice += nuevas.length; // mantener la posición del recorrido normal
+          }
+        }
+        primeraCarga = false;
+        document.getElementById("esperaEstado").textContent = todas.length ? "" : "Escanea el QR y sube la primera foto 📸";
+        if (todas.length && !temporizador) siguiente();
+      } catch (err) {
+        console.warn("No se pudo actualizar la lista:", err);
+        document.getElementById("esperaEstado").textContent =
+          (typeof SCRIPT_URL !== "string" || SCRIPT_URL.indexOf("script.google.com") < 0)
+            ? "Falta configurar SCRIPT_URL en config.js"
+            : "Reintentando conexión…";
+      }
+    }
+
+    function elegirSiguiente() {
+      if (prioridad.length) return prioridad.shift();
+      if (!todas.length) return null;
+      indice = (indice + 1) % todas.length;
+      return todas[indice];
+    }
+
+    function siguiente() {
+      clearTimeout(temporizador);
+      const foto = elegirSiguiente();
+      if (!foto) { temporizador = null; return; }
+      const pre = new Image();
+      let listo = false;
+      const avanzar = () => { temporizador = setTimeout(siguiente, ROTACION_MS); };
+      pre.onload = () => { if (listo) return; listo = true; mostrar(foto, pre.src); avanzar(); };
+      pre.onerror = () => { if (listo) return; listo = true; temporizador = setTimeout(siguiente, 500); };
+      temporizador = setTimeout(() => { if (!listo) { listo = true; siguiente(); } }, 15000);
+      pre.src = thumb(foto.id);
+    }
+
+    function mostrar(foto, src) {
+      const nueva = capaActiva === "capaA" ? "capaB" : "capaA";
+      const capa = document.getElementById(nueva);
+      capa.querySelector("img").src = src;
+      capa.querySelector(".fondo").style.backgroundImage = 'url("' + src + '")';
+      // reiniciar el zoom suave
+      capa.classList.remove("visible");
+      void capa.offsetWidth;
+      capa.classList.add("visible");
+      document.getElementById(capaActiva).classList.remove("visible");
+      capaActiva = nueva;
+      document.getElementById("espera").classList.add("oculta");
+
+      const autor = document.getElementById("autor");
+      autor.classList.remove("visible");
+      setTimeout(() => {
+        autor.innerHTML = "";
+        autor.append("📸 " + (foto.nombre || "Invitado"));
+        if (foto.reto) {
+          const r = document.createElement("span");
+          r.className = "reto";
+          r.textContent = " · " + foto.reto;
+          autor.append(r);
+        }
+        autor.classList.add("visible");
+      }, 600);
+    }
+
+    // Controles
+    function pantallaCompleta() {
+      const el = document.documentElement;
+      if (!document.fullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
+      else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    }
+    document.addEventListener("click", pantallaCompleta);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "f" || e.key === "F") pantallaCompleta();
+      if (e.key === "ArrowRight" || e.key === " ") siguiente();
+    });
+    let ocultarCursor;
+    document.addEventListener("mousemove", () => {
+      document.body.classList.add("cursor");
+      clearTimeout(ocultarCursor);
+      ocultarCursor = setTimeout(() => document.body.classList.remove("cursor"), 2500);
+    });
+
+    refrescar();
+    setInterval(refrescar, REFRESCO_MS);
+  })();
+  </script>
+</body>
+</html>
