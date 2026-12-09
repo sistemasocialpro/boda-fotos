@@ -11,10 +11,11 @@
   const RETOS = [
     { id: "con-los-novios", txt: "Foto con los novios" },
     { id: "alguien-nuevo", txt: "Con alguien que no conocías" },
-    { id: "baile-loco", txt: "El baile más loco" },
+    { id: "baile-loco", txt: "El baile más loco", video: true },
     { id: "tu-mesa", txt: "Foto de tu mesa" },
     { id: "selfie-grupal", txt: "Selfie grupal" },
-    { id: "el-brindis", txt: "El brindis" }
+    { id: "el-brindis", txt: "El brindis" },
+    { id: "emotivo-divertido", txt: "Lo más emotivo o divertido", video: true }
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -94,18 +95,24 @@
     RETOS.forEach((r) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "reto" + (retoActual && retoActual.id === r.id ? " seleccionado" : "") + (hechos.has(r.id) ? " hecho" : "");
-      b.innerHTML = '<span class="num">' + String(RETOS.indexOf(r) + 1).padStart(2, "0") + '</span><span class="txt"></span>';
+      b.className = "reto" + (r.video ? " reto-video" : "") + (retoActual && retoActual.id === r.id ? " seleccionado" : "") + (hechos.has(r.id) ? " hecho" : "");
+      b.innerHTML = '<span class="num">' + String(RETOS.indexOf(r) + 1).padStart(2, "0") + '</span><span class="txt"></span>' +
+        (r.video ? '<span class="tipo-reto">Video</span>' : "");
       b.querySelector(".txt").textContent = r.txt;
       b.addEventListener("click", () => elegirReto(r));
       cont.appendChild(b);
     });
     if (retoActual) {
-      $("retoActivoTxt").textContent = retoActual.txt;
+      $("retoActivoTxt").textContent = retoActual.txt + (retoActual.video ? " · graba un video" : "");
       $("retoActivo").hidden = false;
     } else {
       $("retoActivo").hidden = true;
     }
+    // En los retos de video, el botón principal pasa a ser "Grabar video"
+    const modoVideo = !!(retoActual && retoActual.video);
+    $("btnCamara").className = "btn " + (modoVideo ? "btn-borde" : "btn-negro");
+    $("btnVideo").className = "btn " + (modoVideo ? "btn-negro" : "btn-borde");
+    $("btnVideo").style.order = modoVideo ? "-1" : "";
   }
   function elegirReto(r) {
     retoActual = (retoActual && retoActual.id === r.id) ? null : r;
@@ -119,7 +126,7 @@
   function pedirNombreSiFalta() {
     if (obtenerNombre()) return true;
     $("nombre").focus();
-    $("nombre").style.borderColor = "var(--error)";
+    $("nombre").style.borderColor = "#9B2C2C";
     setTimeout(() => { $("nombre").style.borderColor = ""; }, 2000);
     alert("Antes de compartir, escribe tu nombre.");
     return false;

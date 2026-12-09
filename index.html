@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Montserrat:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="estilos.css?v=5">
+  <link rel="stylesheet" href="estilos.css?v=6">
 </head>
 <body>
   <main class="contenedor">
@@ -55,9 +55,11 @@
       <input type="file" id="inputVideo" class="oculto-input" accept="video/*" capture="environment">
       <input type="file" id="inputGaleria" class="oculto-input" accept="image/*,video/*" multiple>
 
-      <button type="button" class="btn btn-negro" id="btnCamara">Tomar foto</button>
-      <button type="button" class="btn btn-borde" id="btnVideo">Grabar video</button>
-      <button type="button" class="btn btn-borde" id="btnGaleria">Subir de mi galería</button>
+      <div class="botones">
+        <button type="button" class="btn btn-negro" id="btnCamara">Tomar foto</button>
+        <button type="button" class="btn btn-borde" id="btnVideo">Grabar video</button>
+        <button type="button" class="btn btn-borde" id="btnGaleria">Subir de mi galería</button>
+      </div>
       <p class="nota-video">Videos de hasta 2 minutos</p>
 
       <ul class="cola" id="cola"></ul>
@@ -89,6 +91,6 @@
   </div>
 
   <script src="config.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
