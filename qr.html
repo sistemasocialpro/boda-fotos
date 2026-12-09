@@ -3,84 +3,83 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Código QR · Álbum de la boda</title>
+  <meta name="theme-color" content="#FFFFFF">
+  <title>Código QR · Noemi &amp; Eliyah</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Montserrat:wght@400&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     @page { size: A5 portrait; margin: 0; }
     * { box-sizing: border-box; }
     body {
-      margin: 0; background: #ece6da; font-family: "Montserrat", sans-serif; color: #3a3226;
+      margin: 0; background: #F2F2F2; color: #1A1A1A;
+      font-family: "Montserrat", -apple-system, "Segoe UI", sans-serif;
       display: flex; flex-direction: column; align-items: center; padding: 24px 12px;
-      -webkit-print-color-adjust: exact; print-color-adjust: exact;
     }
-    .barra { margin-bottom: 18px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .etq { text-transform: uppercase; letter-spacing: 3px; font-size: 11px; font-weight: 400; }
+    .barra { margin-bottom: 20px; text-align: center; }
     .barra button {
-      font: inherit; font-weight: 600; font-size: 15px; padding: 12px 22px; border-radius: 999px; cursor: pointer;
-      border: none; color: #fff; background: linear-gradient(135deg, #d9c08a, #b8964f 50%, #8a6d32);
+      font: inherit; text-transform: uppercase; letter-spacing: 3px; font-size: 11px;
+      height: 44px; padding: 0 28px; border: 1px solid #1A1A1A; border-radius: 0;
+      background: #1A1A1A; color: #fff; cursor: pointer;
     }
-    .barra .nota { width: 100%; text-align: center; font-size: 13px; color: #7a6f5e; }
+    .barra p { color: #888780; margin: 12px 0 0; font-size: 10px; letter-spacing: 2px; }
 
+    .hoja { width: 148mm; max-width: 100%; container-type: inline-size; }
     .tarjeta {
-      width: 148mm; height: 210mm; background: #fbf8f2; position: relative;
+      width: 100%; aspect-ratio: 148 / 210; background: #fff;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 18mm 14mm; box-shadow: 0 10px 40px rgba(0,0,0,.15);
+      text-align: center; padding: 9.5cqw 8cqw; position: relative;
     }
-    .tarjeta::before {
-      content: ""; position: absolute; inset: 7mm; border: 1.2px solid #b8964f; pointer-events: none;
-    }
-    .tarjeta::after {
-      content: ""; position: absolute; inset: 9mm; border: .5px solid #d9c08a; pointer-events: none;
-    }
-    .adorno { color: #b8964f; letter-spacing: .4em; font-size: 10pt; text-transform: uppercase; }
+    .tarjeta::before { content: ""; position: absolute; inset: 5.4cqw; border: 1px solid #1A1A1A; pointer-events: none; }
+    .fecha { letter-spacing: .7cqw; color: #5F5E5A; font-size: 2cqw; }
     h1 {
-      font-family: "Great Vibes", cursive; font-weight: 400; color: #8a6d32;
-      font-size: 40pt; line-height: 1.05; margin: 4mm 0 1mm;
+      font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 400;
+      font-size: 10cqw; line-height: 1; margin: 4.7cqw 0 0;
     }
-    h1 .y { display: block; font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 18pt; color: #b8964f; }
-    .fecha { font-family: "Cormorant Garamond", serif; font-size: 14pt; letter-spacing: .15em; color: #7a6f5e; }
-    .sep { color: #b8964f; margin: 5mm 0; font-size: 12pt; }
-    #qrcode { background: #fff; padding: 5mm; border-radius: 4mm; border: 1px solid #e9dfcc; }
-    #qrcode img, #qrcode canvas { width: 62mm !important; height: 62mm !important; display: block; }
-    .texto { font-family: "Cormorant Garamond", serif; font-size: 19pt; font-weight: 600; margin: 6mm 0 2mm; color: #3a3226; line-height: 1.2; }
-    .pasos { font-size: 9pt; color: #7a6f5e; line-height: 1.6; }
-    .url { font-size: 8pt; color: #b8964f; margin-top: 3mm; word-break: break-all; }
+    h1 .y {
+      display: block; font-family: "Montserrat", sans-serif; font-style: normal;
+      font-size: 2.1cqw; letter-spacing: .9cqw; color: #888780; margin: 2cqw 0;
+    }
+    .linea { width: 1px; height: 6.8cqw; background: #1A1A1A; margin: 4.7cqw auto; }
+    #qrcode img, #qrcode canvas { width: 39cqw !important; height: 39cqw !important; display: block; }
+    .texto { font-family: "Cormorant Garamond", serif; font-style: italic; font-size: 4.1cqw; margin: 4.7cqw 0 2cqw; }
+    .nota { color: #5F5E5A; font-size: 1.9cqw; letter-spacing: .4cqw; line-height: 1.8; }
 
     @media print {
       body { background: none; padding: 0; }
       .barra { display: none; }
-      .tarjeta { box-shadow: none; }
+      .hoja { width: 148mm; }
+      .tarjeta { height: 210mm; }
     }
   </style>
 </head>
 <body>
   <div class="barra">
-    <button onclick="window.print()">🖨️ Imprimir</button>
-    <div class="nota">Tamaño A5. En la ventana de impresión activa “Gráficos de fondo” para ver los colores.</div>
+    <button onclick="window.print()">Imprimir</button>
+    <p class="etq">Tamaño A5 · blanco y negro</p>
   </div>
 
-  <div class="tarjeta">
-    <div class="adorno">Nuestra boda</div>
-    <h1><span id="novia"></span><span class="y">&amp;</span><span id="novio"></span></h1>
-    <div class="fecha" id="fecha"></div>
-    <div class="sep">✦ ✦ ✦</div>
+  <div class="hoja"><div class="tarjeta">
+    <div class="etq fecha" id="fecha">20 · 03 · 2027</div>
+    <h1><span id="novia">Noemi</span><span class="y">&amp;</span><span id="novio">Eliyah</span></h1>
+    <div class="linea"></div>
     <div id="qrcode"></div>
-    <div class="texto">Escanea y comparte tus fotos de la boda</div>
-    <div class="pasos">📷 Abre la cámara de tu celular · apunta al código · ¡toma y sube tus fotos!<br>Sin apps, sin registrarte.</div>
-    <div class="url" id="url"></div>
-  </div>
+    <div class="texto">Comparte tus fotos de la boda</div>
+    <div class="etq nota">Escanea con tu cámara · no necesitas descargar nada</div>
+  </div></div>
 
-  <script src="config.js"></script>
+  <script src="config.js?v=3"></script>
   <script>
-    document.getElementById("novia").textContent = BODA.novia;
-    document.getElementById("novio").textContent = BODA.novio;
-    document.getElementById("fecha").textContent = BODA.fecha;
-    document.getElementById("url").textContent = BODA.urlPublica;
+    var B = (typeof BODA === "object" && BODA) ? BODA : {};
+    if (B.novia) document.getElementById("novia").textContent = B.novia;
+    if (B.novio) document.getElementById("novio").textContent = B.novio;
+    if (B.fechaCorta) document.getElementById("fecha").textContent = B.fechaCorta;
     new QRCode(document.getElementById("qrcode"), {
-      text: BODA.urlPublica, width: 512, height: 512,
-      colorDark: "#3a3226", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H
+      text: B.urlPublica || "https://sistemasocialpro.github.io/boda-fotos/",
+      width: 512, height: 512, colorDark: "#000000", colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.H
     });
   </script>
 </body>

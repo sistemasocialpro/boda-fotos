@@ -6,12 +6,12 @@
   const REINTENTOS = 3;
 
   const RETOS = [
-    { id: "con-los-novios", ico: "💑", txt: "Foto con los novios" },
-    { id: "alguien-nuevo", ico: "🤝", txt: "Con alguien que no conocías" },
-    { id: "baile-loco", ico: "💃", txt: "El baile más loco" },
-    { id: "tu-mesa", ico: "🍽️", txt: "Foto de tu mesa" },
-    { id: "selfie-grupal", ico: "🤳", txt: "Selfie grupal" },
-    { id: "el-brindis", ico: "🥂", txt: "El brindis" }
+    { id: "con-los-novios", txt: "Foto con los novios" },
+    { id: "alguien-nuevo", txt: "Con alguien que no conocías" },
+    { id: "baile-loco", txt: "El baile más loco" },
+    { id: "tu-mesa", txt: "Foto de tu mesa" },
+    { id: "selfie-grupal", txt: "Selfie grupal" },
+    { id: "el-brindis", txt: "El brindis" }
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -21,12 +21,17 @@
   };
 
   // ---------- Portada ----------
-  $("novia").textContent = BODA.novia;
-  $("novio").textContent = BODA.novio;
-  $("fecha").textContent = BODA.fecha;
-  $("bienvenida").textContent = BODA.bienvenida;
-  $("pieNombres").textContent = BODA.novia + " & " + BODA.novio;
-  document.title = BODA.novia + " & " + BODA.novio + " · Álbum de la boda";
+  // Si config.js no cargó, se usan estos valores (los nombres también están escritos en el HTML)
+  const B = Object.assign({ novia: "Noemi", novio: "Eliyah", fecha: "20 de marzo de 2027", fechaCorta: "20 · 03 · 2027" },
+    typeof BODA === "object" && BODA ? BODA : {});
+  const parejas = B.novia + " & " + B.novio;
+  const parejasNb = B.novia + " & " + B.novio; // sin salto de línea
+  $("novia").textContent = B.novia;
+  $("novio").textContent = B.novio;
+  $("fechaCorta").textContent = B.fechaCorta;
+  $("pieNombres").textContent = parejas;
+  $("pieFecha").textContent = B.fecha;
+  document.title = parejas + " · Álbum de la boda";
 
   const configurado = typeof SCRIPT_URL === "string" && /^https:\/\/script\.google\.com\//.test(SCRIPT_URL);
   if (!configurado) $("avisoConfig").hidden = false;
@@ -87,16 +92,16 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "reto" + (retoActual && retoActual.id === r.id ? " seleccionado" : "") + (hechos.has(r.id) ? " hecho" : "");
-      b.innerHTML = '<span class="ico">' + r.ico + '</span><span class="txt"></span>';
+      b.innerHTML = '<span class="num">' + String(RETOS.indexOf(r) + 1).padStart(2, "0") + '</span><span class="txt"></span>';
       b.querySelector(".txt").textContent = r.txt;
       b.addEventListener("click", () => elegirReto(r));
       cont.appendChild(b);
     });
     if (retoActual) {
       $("retoActivoTxt").textContent = retoActual.txt;
-      $("retoActivo").classList.add("visible");
+      $("retoActivo").hidden = false;
     } else {
-      $("retoActivo").classList.remove("visible");
+      $("retoActivo").hidden = true;
     }
   }
   function elegirReto(r) {
@@ -113,7 +118,7 @@
     $("nombre").focus();
     $("nombre").style.borderColor = "var(--error)";
     setTimeout(() => { $("nombre").style.borderColor = ""; }, 2000);
-    alert("Antes de compartir, cuéntanos cómo te llamas 😊");
+    alert("Antes de compartir, escribe tu nombre.");
     return false;
   }
   $("btnCamara").addEventListener("click", () => { if (pedirNombreSiFalta()) $("inputCamara").click(); });
@@ -198,7 +203,7 @@
         const anim = animarBarra(t);
         await enviar(t);
         clearInterval(anim);
-        estado(t, "¡Subida! ✓", 100, "ok");
+        estado(t, "Subida", 100, "ok");
         sumarContador();
         if (t.retoId) { hechos.add(t.retoId); LS.set("boda_retos", JSON.stringify([...hechos])); pintarRetos(); }
         if (t.mensaje) { mensajeEnviado = true; $("mensaje").value = ""; }
@@ -231,7 +236,7 @@
     const b = document.createElement("button");
     b.type = "button";
     b.className = "btn btn-borde btn-chico";
-    b.textContent = "🔄 Reintentar";
+    b.textContent = "Reintentar";
     b.addEventListener("click", () => {
       b.remove();
       cola.push(t);
@@ -304,9 +309,9 @@
   // ---------- Éxito ----------
   function mostrarExito(n) {
     let txt = n === 1
-      ? "Tu foto ya está en el álbum de la boda 💍"
-      : "Tus " + n + " fotos ya están en el álbum de la boda 💍";
-    if (mensajeEnviado) { txt += " Y tu mensaje llegó a los novios 💌"; mensajeEnviado = false; }
+      ? "Tu foto ya está en el álbum de " + parejasNb
+      : "Tus " + n + " fotos ya están en el álbum de " + parejasNb;
+    if (mensajeEnviado) { txt += ". Tu mensaje también les llegó."; mensajeEnviado = false; }
     $("exitoTxt").textContent = txt;
     $("exito").classList.add("visible");
     if (navigator.vibrate) navigator.vibrate(60);

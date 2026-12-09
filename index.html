@@ -3,57 +3,59 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fbf8f2">
+  <meta name="theme-color" content="#FFFFFF">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Álbum de la boda 💍</title>
+  <title>Noemi &amp; Eliyah · Álbum de la boda</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="estilos.css">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Montserrat:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css?v=3">
 </head>
 <body>
   <main class="contenedor">
 
     <!-- Portada -->
     <header class="portada">
-      <div class="adorno">Nuestra boda</div>
-      <h1><span id="novia"></span><span class="y">&amp;</span><span id="novio"></span></h1>
-      <p class="fecha" id="fecha"></p>
-      <div class="separador">✦</div>
-      <p class="bienvenida" id="bienvenida"></p>
+      <p class="fecha-corta" id="fechaCorta">20 · 03 · 2027</p>
+      <h1>
+        <span class="nombre" id="novia">Noemi</span>
+        <span class="y">&amp;</span>
+        <span class="nombre" id="novio">Eliyah</span>
+      </h1>
+      <div class="linea-vertical"></div>
+      <p class="frase">Guarda este día con nosotros</p>
     </header>
 
     <div id="avisoConfig" class="aviso-config" hidden>
-      ⚠️ Falta configurar la URL del Apps Script en <b>config.js</b>. Las fotos no se podrán subir todavía.
+      Falta configurar la URL del Apps Script en config.js. Las fotos aún no se pueden subir.
     </div>
 
     <!-- Subir fotos -->
-    <section class="tarjeta" id="subir">
-      <h2>Comparte tus fotos</h2>
-      <p class="sub">Llegan directo al álbum de los novios</p>
-
-      <div id="bloqueNombre">
-        <label for="nombre">¿Cómo te llamas?</label>
-        <input type="text" id="nombre" placeholder="Tu nombre" autocomplete="name" maxlength="60" enterkeyhint="done">
+    <section class="seccion" id="subir">
+      <div class="campo" id="bloqueNombre">
+        <label for="nombre">Tu nombre</label>
+        <input type="text" id="nombre" placeholder="Escribe tu nombre" autocomplete="name" maxlength="60" enterkeyhint="done">
       </div>
-      <div id="bloqueSaludo" class="saludo" hidden>
-        <span>Hola, <b id="nombreGuardado"></b> 👋</span>
+      <div class="campo saludo" id="bloqueSaludo" hidden>
+        <span class="hola">Hola, <span id="nombreGuardado"></span></span>
         <button type="button" class="link" id="cambiarNombre">Cambiar</button>
       </div>
 
-      <label for="mensaje">Mensaje para los novios <span style="font-weight:400">(opcional)</span></label>
-      <textarea id="mensaje" placeholder="Escribe unas palabras bonitas…" maxlength="500"></textarea>
+      <div class="campo">
+        <label for="mensaje">Mensaje para los novios · opcional</label>
+        <textarea id="mensaje" placeholder="Unas palabras para ellos" maxlength="500"></textarea>
+      </div>
 
-      <div class="reto-activo" id="retoActivo">
-        <span>🎯 Reto: <b id="retoActivoTxt"></b></span>
-        <button type="button" class="link" id="quitarReto">Quitar</button>
+      <div class="reto-activo" id="retoActivo" hidden>
+        <span>Reto elegido: <b id="retoActivoTxt"></b></span>
+        <button type="button" class="link" id="quitarReto">quitar</button>
       </div>
 
       <input type="file" id="inputCamara" class="oculto-input" accept="image/*" capture="environment">
       <input type="file" id="inputGaleria" class="oculto-input" accept="image/*" multiple>
 
-      <button type="button" class="btn btn-oro" id="btnCamara">📸 Tomar foto</button>
-      <button type="button" class="btn btn-borde" id="btnGaleria">🖼️ Subir desde mi galería</button>
+      <button type="button" class="btn btn-negro" id="btnCamara">Tomar foto</button>
+      <button type="button" class="btn btn-borde" id="btnGaleria">Subir de mi galería</button>
 
       <ul class="cola" id="cola"></ul>
 
@@ -61,28 +63,29 @@
     </section>
 
     <!-- Retos -->
-    <section class="tarjeta" id="retosSeccion">
-      <h2>Retos fotográficos</h2>
-      <p class="sub">Toca un reto y toma la foto ✨</p>
+    <section class="seccion" id="retosSeccion">
+      <h2 class="titulo">Retos</h2>
+      <p class="sub">Elige uno y toma la foto</p>
       <div class="retos" id="retos"></div>
     </section>
 
     <footer class="pie">
-      Con amor, <span id="pieNombres"></span> <span class="corazon">♥</span>
+      <p class="firma">Con amor, <span id="pieNombres">Noemi &amp; Eliyah</span></p>
+      <p class="etiqueta" id="pieFecha">20 de marzo de 2027</p>
     </footer>
   </main>
 
-  <!-- Éxito -->
+  <!-- Gracias -->
   <div class="exito" id="exito" role="dialog" aria-modal="true">
     <div class="caja">
-      <div class="anillo">💍</div>
-      <h3>¡Gracias!</h3>
-      <p id="exitoTxt">Tu foto ya está en el álbum de la boda 💍</p>
-      <button type="button" class="btn btn-oro" id="cerrarExito">Seguir compartiendo</button>
+      <h3>Gracias</h3>
+      <div class="linea-vertical"></div>
+      <p id="exitoTxt">Tu foto ya está en el álbum de Noemi&nbsp;&amp;&nbsp;Eliyah</p>
+      <button type="button" class="btn btn-borde" id="cerrarExito">Seguir compartiendo</button>
     </div>
   </div>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
