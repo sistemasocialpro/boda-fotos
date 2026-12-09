@@ -73,7 +73,7 @@
 
     /* Menú (tres rayitas) */
     .btn-menu {
-      position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 40;
+      position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 40;
       width: 44px; height: 44px; border: none; background: rgba(255,255,255,.92); cursor: pointer;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0;
     }
@@ -107,6 +107,53 @@
     }
     .menu .btn { margin-bottom: 10px; text-decoration: none; }
     .menu .ayuda-menu { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--gris); text-align: center; margin: 0; }
+
+    /* Pestañas Álbum / Eliminadas */
+    .pestanas { display: flex; border-bottom: 1px solid var(--linea); margin: 0 0 24px; }
+    .pestana {
+      flex: 1; height: 48px; background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
+      font-family: var(--sans); text-transform: uppercase; letter-spacing: 3px; font-size: 11px; color: var(--gris-claro); cursor: pointer;
+    }
+    .pestana .n { margin-left: 6px; }
+    .pestana.activa { color: var(--negro); border-bottom-color: var(--negro); }
+
+    .barra-resumen { display: flex; justify-content: space-between; align-items: center; margin: 0 0 16px; min-height: 32px; }
+    .barra-resumen .resumen { margin: 0; text-align: left; }
+
+    /* Selección */
+    .foto .check {
+      position: absolute; top: 7px; right: 7px; width: 22px; height: 22px; border: 1px solid #fff;
+      background: rgba(0,0,0,.25); display: none;
+    }
+    body.seleccionando .foto .check { display: block; }
+    .foto.elegida .check { background: var(--negro); border-color: var(--negro); }
+    .foto.elegida .check::after {
+      content: ""; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px;
+      border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+    }
+    .foto.elegida img { opacity: .55 !important; }
+    .vista-eliminadas .foto img.lista { filter: grayscale(1); }
+
+    .barra-accion {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--blanco); border-top: 1px solid var(--negro);
+      display: flex; align-items: center; gap: 10px; padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+    }
+    .barra-accion .etiqueta { flex: 1; font-size: 10px; letter-spacing: 2px; color: var(--gris); }
+    .barra-accion .btn { width: auto; height: 40px; margin: 0; padding: 0 14px; font-size: 10px; }
+    body.seleccionando main { padding-bottom: 90px; }
+
+    /* Confirmación */
+    .modal {
+      position: fixed; inset: 0; z-index: 70; background: rgba(26,26,26,.4); display: flex; align-items: center; justify-content: center;
+      padding: 24px; opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    .modal.abierto { opacity: 1; pointer-events: auto; }
+    .modal .caja { background: var(--blanco); width: 100%; max-width: 360px; padding: 32px 24px 20px; text-align: center; }
+    .modal .titulo-modal { font-family: var(--serif); font-style: italic; font-size: 30px; margin: 0 0 10px; }
+    .modal .texto-modal { font-family: var(--serif); font-size: 18px; color: var(--gris); margin: 0 0 24px; line-height: 1.4; }
+    .modal .campo { text-align: left; }
+    .modal .error-modal { color: #9B2C2C; font-size: 12px; min-height: 18px; margin: -12px 0 12px; }
+    .visor .acciones .accion-borrar { border-color: #fff; }
 
     /* Visor */
     .visor {
@@ -186,6 +233,11 @@
       <p class="frase">El álbum de nuestra boda</p>
     </header>
 
+    <div class="pestanas" role="tablist">
+      <button type="button" class="pestana activa" id="tabAlbum" role="tab">Álbum<span class="n" id="nAlbum"></span></button>
+      <button type="button" class="pestana" id="tabEliminadas" role="tab">Eliminadas<span class="n" id="nEliminadas"></span></button>
+    </div>
+
     <section class="filtros">
       <div class="chips" id="chips"></div>
       <div class="fila">
@@ -200,7 +252,10 @@
       </div>
     </section>
 
-    <p class="resumen etiqueta" id="resumen">Cargando fotos…</p>
+    <div class="barra-resumen">
+      <p class="resumen etiqueta" id="resumen">Cargando fotos…</p>
+      <button type="button" class="link" id="btnSeleccionar">Seleccionar</button>
+    </div>
     <div class="rejilla" id="rejilla"></div>
     <div class="vacio" id="vacio" hidden><p id="vacioTxt">Aún no hay fotos</p></div>
 
@@ -209,10 +264,31 @@
     </footer>
   </main>
 
+  <div class="barra-accion" id="barraAccion" hidden>
+    <span class="etiqueta" id="selCont">Toca las fotos</span>
+    <button type="button" class="btn btn-borde" id="btnCancelarSel">Cancelar</button>
+    <button type="button" class="btn btn-negro" id="btnAccionSel">Borrar</button>
+  </div>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <div class="caja">
+      <p class="titulo-modal" id="modalTitulo">Borrar</p>
+      <p class="texto-modal" id="modalTxt"></p>
+      <div class="campo" id="modalClaveBloque">
+        <label for="modalClave">Clave de los novios</label>
+        <input type="password" id="modalClave" autocomplete="off" inputmode="numeric">
+      </div>
+      <p class="error-modal" id="modalError"></p>
+      <button type="button" class="btn btn-negro" id="modalOk">Borrar</button>
+      <button type="button" class="btn btn-borde" id="modalCancelar">Cancelar</button>
+    </div>
+  </div>
+
   <div class="visor" id="visor" role="dialog" aria-modal="true">
     <div class="barra-sup">
       <div class="quien" id="visorQuien"></div>
       <div class="acciones">
+        <button type="button" class="accion-borrar" id="visorAccion">Borrar</button>
         <a id="visorDescargar" href="#" target="_blank" rel="noopener">Descargar</a>
         <button type="button" id="visorCerrar">Cerrar</button>
       </div>
@@ -242,8 +318,12 @@
     const SIN_RETO = "__libre__";
     const VIDEOS = "__videos__";
 
-    let fotos = [];
+    let fotos = [];          // todas, incluidas las borradas (oculta: true)
+    let vista = "album";     // "album" | "eliminadas"
+    let seleccionando = false;
+    const elegidas = new Set();
     let filtro = "todas";
+    const base = () => fotos.filter((f) => !!f.oculta === (vista === "eliminadas"));
     let visibles = [];
     let actual = -1;
 
@@ -255,12 +335,11 @@
 
     async function cargar() {
       try {
-        const res = await fetch(SCRIPT_URL + "?accion=listar&t=" + Date.now(), { redirect: "follow" });
+        const res = await fetch(SCRIPT_URL + "?accion=listar&todas=1&t=" + Date.now(), { redirect: "follow" });
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || "error");
         fotos = json.fotos || [];
-        pintarChips();
-        pintar();
+        pintarTodo();
       } catch (err) {
         console.warn(err);
         $("resumen").textContent = "No se pudieron cargar las fotos. Revisa tu conexión.";
@@ -268,18 +347,39 @@
     }
 
     function contar(clave) {
-      if (clave === "todas") return fotos.length;
-      if (clave === VIDEOS) return fotos.filter((f) => f.tipo === "video").length;
-      if (clave === SIN_RETO) return fotos.filter((f) => !f.reto).length;
-      return fotos.filter((f) => f.reto === clave).length;
+      const lista = base();
+      if (clave === "todas") return lista.length;
+      if (clave === VIDEOS) return lista.filter((f) => f.tipo === "video").length;
+      if (clave === SIN_RETO) return lista.filter((f) => !f.reto).length;
+      return lista.filter((f) => f.reto === clave).length;
     }
+
+    function pintarTodo() {
+      const nOcultas = fotos.filter((f) => f.oculta).length;
+      $("nAlbum").textContent = fotos.length - nOcultas;
+      $("nEliminadas").textContent = nOcultas;
+      $("tabAlbum").classList.toggle("activa", vista === "album");
+      $("tabEliminadas").classList.toggle("activa", vista === "eliminadas");
+      document.body.classList.toggle("vista-eliminadas", vista === "eliminadas");
+      $("btnAccionSel").textContent = vista === "eliminadas" ? "Restaurar" : "Borrar";
+      pintarChips();
+      pintar();
+    }
+    function cambiarVista(v) {
+      if (vista === v) return;
+      vista = v; filtro = "todas";
+      salirSeleccion();
+      pintarTodo();
+    }
+    $("tabAlbum").addEventListener("click", () => cambiarVista("album"));
+    $("tabEliminadas").addEventListener("click", () => cambiarVista("eliminadas"));
 
     function pintarChips() {
       const opciones = [{ clave: "todas", txt: "Todas" }, { clave: VIDEOS, txt: "Videos" }]
         .concat(RETOS.map((r) => ({ clave: r, txt: r })))
         .concat([{ clave: SIN_RETO, txt: "Sin reto" }]);
       // Retos que no estén en la lista (por si se cambian en el futuro)
-      fotos.forEach((f) => { if (f.reto && RETOS.indexOf(f.reto) < 0 && !opciones.some((o) => o.clave === f.reto)) opciones.push({ clave: f.reto, txt: f.reto }); });
+      base().forEach((f) => { if (f.reto && RETOS.indexOf(f.reto) < 0 && !opciones.some((o) => o.clave === f.reto)) opciones.push({ clave: f.reto, txt: f.reto }); });
       const cont = $("chips");
       cont.innerHTML = "";
       opciones.forEach((o) => {
@@ -298,7 +398,7 @@
 
     function pintar() {
       const q = normal($("buscar").value.trim());
-      visibles = fotos.filter((f) => {
+      visibles = base().filter((f) => {
         if (filtro === VIDEOS && f.tipo !== "video") return false;
         if (filtro === SIN_RETO && f.reto) return false;
         if (filtro !== "todas" && filtro !== SIN_RETO && filtro !== VIDEOS && f.reto !== filtro) return false;
@@ -312,7 +412,7 @@
       visibles.forEach((f, i) => {
         const b = document.createElement("button");
         b.type = "button";
-        b.className = "foto" + (f.tipo === "video" ? " es-video" : "");
+        b.className = "foto" + (f.tipo === "video" ? " es-video" : "") + (elegidas.has(f.id) ? " elegida" : "");
         const img = document.createElement("img");
         img.loading = "lazy";
         img.alt = (f.tipo === "video" ? "Video de " : "Foto de ") + f.nombre;
@@ -328,15 +428,25 @@
         const pie = document.createElement("div");
         pie.className = "pie-foto";
         pie.textContent = f.nombre;
-        b.append(img, pie);
-        b.addEventListener("click", () => abrir(i));
+        const check = document.createElement("span");
+        check.className = "check";
+        b.append(img, pie, check);
+        b.addEventListener("click", () => {
+          if (!seleccionando) return abrir(i);
+          if (elegidas.has(f.id)) elegidas.delete(f.id); else elegidas.add(f.id);
+          b.classList.toggle("elegida", elegidas.has(f.id));
+          pintarSeleccion();
+        });
         rej.appendChild(b);
       });
 
       const n = visibles.length;
       $("resumen").textContent = n === 1 ? "1 archivo" : n + " archivos";
       $("vacio").hidden = n > 0;
-      $("vacioTxt").textContent = fotos.length ? "No hay fotos con este filtro" : "Aún no hay fotos";
+      $("vacioTxt").textContent = vista === "eliminadas"
+        ? (base().length ? "No hay fotos con este filtro" : "No hay fotos eliminadas")
+        : (base().length ? "No hay fotos con este filtro" : "Aún no hay fotos");
+      $("btnSeleccionar").hidden = n === 0;
     }
 
     // Visor
@@ -362,6 +472,7 @@
       s.textContent = (f.reto ? f.reto + " · " : "") + (isNaN(fecha) ? "" : fecha.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }));
       $("visorQuien").appendChild(s);
       $("visorDescargar").href = descargar(f.id);
+      $("visorAccion").textContent = f.oculta ? "Restaurar" : "Borrar";
       $("visorCont").textContent = (i + 1) + " / " + visibles.length;
       $("visor").classList.add("abierto");
       document.body.style.overflow = "hidden";
@@ -373,7 +484,7 @@
     $("visorAnt").addEventListener("click", () => mover(-1));
     $("visorSig").addEventListener("click", () => mover(1));
     document.addEventListener("keydown", (e) => {
-      if (actual < 0) return;
+      if (actual < 0 || $("modal").classList.contains("abierto")) return;
       if (e.key === "Escape") cerrar();
       if (e.key === "ArrowLeft") mover(-1);
       if (e.key === "ArrowRight") mover(1);
@@ -385,6 +496,99 @@
       const dx = e.changedTouches[0].clientX - x0;
       if (Math.abs(dx) > 50) mover(dx < 0 ? 1 : -1);
       x0 = null;
+    });
+
+    // ---------- Seleccionar, borrar y restaurar ----------
+    function pintarSeleccion() {
+      const n = elegidas.size;
+      $("selCont").textContent = n === 0 ? "Toca las fotos" : (n === 1 ? "1 elegida" : n + " elegidas");
+      $("btnAccionSel").disabled = n === 0;
+    }
+    function entrarSeleccion() {
+      seleccionando = true;
+      elegidas.clear();
+      document.body.classList.add("seleccionando");
+      $("barraAccion").hidden = false;
+      $("btnSeleccionar").textContent = "Cancelar";
+      pintarSeleccion();
+    }
+    function salirSeleccion() {
+      seleccionando = false;
+      elegidas.clear();
+      document.body.classList.remove("seleccionando");
+      $("barraAccion").hidden = true;
+      $("btnSeleccionar").textContent = "Seleccionar";
+      document.querySelectorAll(".foto.elegida").forEach((el) => el.classList.remove("elegida"));
+    }
+    $("btnSeleccionar").addEventListener("click", () => { seleccionando ? salirSeleccion() : entrarSeleccion(); });
+    $("btnCancelarSel").addEventListener("click", salirSeleccion);
+    $("btnAccionSel").addEventListener("click", () => {
+      if (elegidas.size) pedirConfirmacion([...elegidas], vista !== "eliminadas");
+    });
+    $("visorAccion").addEventListener("click", () => {
+      const f = visibles[actual];
+      if (f) pedirConfirmacion([f.id], !f.oculta);
+    });
+
+    const CLAVE_LS = "boda_clave_novios";
+    const leerClave = () => { try { return localStorage.getItem(CLAVE_LS) || ""; } catch (e) { return ""; } };
+    const guardarClave = (c) => { try { c ? localStorage.setItem(CLAVE_LS, c) : localStorage.removeItem(CLAVE_LS); } catch (e) {} };
+    let pendiente = null;
+
+    function pedirConfirmacion(ids, ocultar) {
+      pendiente = { ids: ids, ocultar: ocultar };
+      const n = ids.length;
+      const cuantas = n === 1 ? "esta foto" : "estas " + n + " fotos";
+      $("modalTitulo").textContent = ocultar ? "Borrar" : "Restaurar";
+      $("modalTxt").textContent = ocultar
+        ? "¿Borrar " + cuantas + "? Dejarán de verse en el álbum y en el proyector. Quedan guardadas en Eliminadas y en tu Drive."
+        : "¿Restaurar " + cuantas + "? Volverán a verse en el álbum y en el proyector.";
+      $("modalOk").textContent = ocultar ? "Borrar" : "Restaurar";
+      $("modalClaveBloque").hidden = !!leerClave();
+      $("modalClave").value = "";
+      $("modalError").textContent = "";
+      $("modalOk").disabled = false;
+      $("modal").classList.add("abierto");
+      if (!leerClave()) setTimeout(() => $("modalClave").focus(), 100);
+    }
+    function cerrarModal() { $("modal").classList.remove("abierto"); pendiente = null; }
+    $("modalCancelar").addEventListener("click", cerrarModal);
+    $("modalClave").addEventListener("keydown", (e) => { if (e.key === "Enter") $("modalOk").click(); });
+
+    $("modalOk").addEventListener("click", async () => {
+      if (!pendiente) return;
+      const clave = leerClave() || $("modalClave").value.trim();
+      if (!clave) { $("modalError").textContent = "Escribe la clave"; return; }
+      $("modalOk").disabled = true;
+      $("modalOk").textContent = "Guardando…";
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ accion: "ocultar", ids: pendiente.ids, ocultar: pendiente.ocultar, clave: clave }),
+          redirect: "follow"
+        });
+        const json = JSON.parse(await res.text());
+        if (!json.ok) throw new Error(json.error || "Error del servidor");
+        guardarClave(clave);
+        const ids = new Set(pendiente.ids);
+        fotos.forEach((f) => { if (ids.has(f.id)) f.oculta = pendiente.ocultar; });
+        cerrarModal();
+        if (actual >= 0) cerrar();
+        salirSeleccion();
+        pintarTodo();
+      } catch (err) {
+        const msg = String(err && err.message || err);
+        if (/clave/i.test(msg)) {
+          guardarClave("");
+          $("modalClaveBloque").hidden = false;
+          $("modalError").textContent = msg.indexOf("Falta") >= 0 ? msg : "Clave incorrecta";
+        } else {
+          $("modalError").textContent = /Unexpected|JSON|Falta la foto/.test(msg) ? "Falta actualizar el Apps Script" : "No se pudo guardar. Revisa tu conexión.";
+        }
+        $("modalOk").disabled = false;
+        $("modalOk").textContent = pendiente && pendiente.ocultar ? "Borrar" : "Restaurar";
+      }
     });
 
     // ---------- Menú ----------

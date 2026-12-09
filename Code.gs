@@ -11,6 +11,9 @@ const NOMBRE_REGISTRO = "Boda - Registro de fotos y mensajes";
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB por foto
 const MAX_VIDEO_BYTES = 600 * 1024 * 1024; // 600 MB por video (≈ 2 minutos)
 
+// 👇 Clave de los novios para borrar y restaurar fotos desde la galería (cámbiala si quieres)
+const CLAVE_NOVIOS = "PEGAR_AQUI_CLAVE";
+
 // Páginas que pueden subir videos directo a Drive
 const ORIGENES = ["https://sistemasocialpro.github.io", "http://localhost:8765"];
 
@@ -23,6 +26,8 @@ function doPost(e) {
     const datos = JSON.parse(e.postData.contents);
     if (datos.accion === "iniciarVideo") return responder(iniciarVideo_(datos));
     if (datos.accion === "finalizarVideo") return responder(finalizarVideo_(datos));
+    if (datos.accion === "verificarClave") { revisarClave_(datos.clave); return responder({ ok: true }); }
+    if (datos.accion === "ocultar") return responder(ocultar_(datos));
     if (!datos.archivo) throw new Error("Falta la foto");
 
     const invitado = limpiar(datos.nombre, 60) || "Invitado";
@@ -71,7 +76,7 @@ function doPost(e) {
     } finally {
       lock.releaseLock();
     }
-    CacheService.getScriptCache().remove("lista");
+    CacheService.getScriptCache().removeAll(["lista", "lista_todas"]);
 
     return responder({ ok: true, id: archivo.getId() });
   } catch (err) {
@@ -81,7 +86,8 @@ function doPost(e) {
 }
 
 /* =========================================================
- *  GET ?accion=listar → { ok, fotos: [{ id, nombre, reto, fecha }] } (más nueva primero)
+ *  GET ?accion=listar → { ok, fotos: [{ id, nombre, reto, tipo, fecha }] } (más nueva primero)
+ *  Sin las fotos borradas. Con &todas=1 incluye las borradas, marcadas con oculta: true.
  * ========================================================= */
 function doGet(e) {
   try {
@@ -90,29 +96,32 @@ function doGet(e) {
       return responder({ ok: true, mensaje: "El álbum de la boda está funcionando 💍" });
     }
 
+    const todas = e.parameter.todas === "1";
+    const claveCache = todas ? "lista_todas" : "lista";
     const cache = CacheService.getScriptCache();
-    const guardado = cache.get("lista");
+    const guardado = cache.get(claveCache);
     if (guardado) return ContentService.createTextOutput(guardado).setMimeType(ContentService.MimeType.JSON);
 
     const carpeta = DriveApp.getFolderById(FOLDER_ID);
     const hoja = obtenerRegistro_(carpeta).getSheetByName("Fotos");
-    const filas = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, 7).getValues() : [];
+    const filas = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, 8).getValues() : [];
 
     const fotos = filas
-      .filter(function (f) { return f[3]; })
+      .filter(function (f) { return f[3] && (todas || f[7] !== "borrada"); })
       .map(function (f) {
         return {
           id: String(f[3]),
           nombre: String(f[1] || "Invitado"),
           reto: String(f[2] || ""),
           tipo: f[6] === "video" ? "video" : "foto",
+          oculta: f[7] === "borrada",
           fecha: f[0] instanceof Date ? f[0].toISOString() : String(f[0])
         };
       })
       .sort(function (a, b) { return a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0; });
 
     const json = JSON.stringify({ ok: true, total: fotos.length, fotos: fotos });
-    try { cache.put("lista", json, 15); } catch (errCache) { /* lista muy grande para la caché */ }
+    try { cache.put(claveCache, json, 15); } catch (errCache) { /* lista muy grande para la caché */ }
     return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     console.error(err);
@@ -200,8 +209,47 @@ function finalizarVideo_(datos) {
   } finally {
     lock.releaseLock();
   }
-  CacheService.getScriptCache().remove("lista");
+  CacheService.getScriptCache().removeAll(["lista", "lista_todas"]);
   return { ok: true, id: id };
+}
+
+/* =========================================================
+ *  BORRAR / RESTAURAR desde la galería de los novios.
+ *  No borra nada de Drive: solo marca la foto como "borrada" en el registro,
+ *  así deja de verse en la galería y en el proyector.
+ * ========================================================= */
+function revisarClave_(clave) {
+  if (!CLAVE_NOVIOS || CLAVE_NOVIOS === "PEGAR_AQUI_CLAVE") throw new Error("Falta configurar CLAVE_NOVIOS en Code.gs");
+  if (String(clave || "") !== CLAVE_NOVIOS) throw new Error("Clave incorrecta");
+}
+
+function ocultar_(datos) {
+  revisarClave_(datos.clave);
+  const ids = (Array.isArray(datos.ids) ? datos.ids : []).map(String).filter(function (id) { return /^[\w-]{10,}$/.test(id); });
+  if (!ids.length) throw new Error("No se eligió ninguna foto");
+  const valor = datos.ocultar === false ? "" : "borrada";
+  const buscar = {};
+  ids.forEach(function (id) { buscar[id] = true; });
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let cambiadas = 0;
+  try {
+    const hoja = obtenerRegistro_(DriveApp.getFolderById(FOLDER_ID)).getSheetByName("Fotos");
+    const n = hoja.getLastRow() - 1;
+    if (n > 0) {
+      const idsHoja = hoja.getRange(2, 4, n, 1).getValues();
+      const estados = hoja.getRange(2, 8, n, 1).getValues();
+      for (let i = 0; i < n; i++) {
+        if (buscar[String(idsHoja[i][0])]) { estados[i][0] = valor; cambiadas++; }
+      }
+      hoja.getRange(2, 8, n, 1).setValues(estados);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  CacheService.getScriptCache().removeAll(["lista", "lista_todas"]);
+  return { ok: true, cambiadas: cambiadas };
 }
 
 /* =========================================================
@@ -230,14 +278,14 @@ function obtenerRegistro_(carpeta) {
     try {
       const existente = SpreadsheetApp.openById(id);
       const hojaFotos = existente.getSheetByName("Fotos");
-      if (hojaFotos.getRange(1, 7).getValue() !== "Tipo") hojaFotos.getRange(1, 7).setValue("Tipo");
+      if (hojaFotos.getRange(1, 8).getValue() !== "Estado") hojaFotos.getRange(1, 7, 1, 2).setValues([["Tipo", "Estado"]]);
       return existente;
     } catch (e) { /* fue borrado: se crea otro */ }
   }
   const libro = SpreadsheetApp.create(NOMBRE_REGISTRO);
   const fotos = libro.getSheets()[0];
   fotos.setName("Fotos");
-  fotos.appendRow(["Fecha", "Invitado", "Reto", "ID archivo", "Enlace", "Mensaje", "Tipo"]);
+  fotos.appendRow(["Fecha", "Invitado", "Reto", "ID archivo", "Enlace", "Mensaje", "Tipo", "Estado"]);
   fotos.setFrozenRows(1);
   const mensajes = libro.insertSheet("Mensajes");
   mensajes.appendRow(["Fecha", "Invitado", "Mensaje", "Foto"]);

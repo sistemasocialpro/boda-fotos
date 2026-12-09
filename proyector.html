@@ -113,7 +113,14 @@
         const res = await fetch(SCRIPT_URL + "?accion=listar&t=" + Date.now(), { redirect: "follow" });
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || "error");
-        const fotos = json.fotos || []; // de la más nueva a la más vieja
+        const fotos = json.fotos || []; // de la más nueva a la más vieja (sin las borradas)
+        // Quitar de la rotación las fotos que los novios borraron
+        const vigentes = new Set(fotos.map((f) => f.id));
+        const antes = todas.length;
+        todas = todas.filter((f) => vigentes.has(f.id));
+        prioridad = prioridad.filter((f) => vigentes.has(f.id));
+        if (todas.length !== antes) indice = Math.min(indice, todas.length - 1);
+        conocidas.forEach((id) => { if (!vigentes.has(id)) conocidas.delete(id); });
         const nuevas = [];
         fotos.forEach((f) => {
           if (!conocidas.has(f.id)) {

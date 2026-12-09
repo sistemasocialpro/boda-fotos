@@ -62,5 +62,5 @@ Los invitados escanean un QR, toman o eligen fotos y videos (hasta 2 minutos) de
 
 - **Dice "No se pudo subir"**: revisa que la URL de `config.js` termine en `/exec` y que el acceso sea "Cualquier persona". Abre esa URL en el navegador: debe mostrar `"El álbum de la boda está funcionando 💍"`.
 - **El proyector no muestra fotos**: las fotos deben estar compartidas como "cualquiera con el enlace" (el script lo hace solo). Si tu cuenta es de empresa/escuela y no permite compartir públicamente, usa una cuenta Gmail personal.
-- **Quitar una foto del proyector**: bórrala de Drive y borra también su fila en la hoja "Fotos" del registro.
+- **Quitar una foto del álbum y del proyector**: en la galería de los novios toca **Seleccionar**, elige las fotos y toca **Borrar** (pide la clave `CLAVE_NOVIOS` de Code.gs). Quedan en la pestaña **Eliminadas**, desde donde se pueden **Restaurar**. Nada se borra de Drive.
 - **Cambié el código y no se nota**: crea una *Nueva versión* de la implementación (ver Paso 3).
