@@ -86,24 +86,49 @@
   pintarContador();
 
   // ---------- Retos ----------
+  // Cada reto se completa una vez. Durante 10 minutos se puede cambiar la foto;
+  // después queda cerrado. 10 minutos después del primer reto aparece el aviso de cierre.
+  const MIN_CAMBIO = 10;
+  const MS_CAMBIO = MIN_CAMBIO * 60 * 1000;
   let retoActual = null;
-  const hechos = new Set(JSON.parse(LS.get("boda_retos", "[]")));
+  let reemplazo = null; // { retoId, id, token } mientras el invitado cambia la foto de un reto
+  let estadoRetos = {}; // { retoId: { id, token, ts } }
+  try { estadoRetos = JSON.parse(LS.get("boda_retos_estado", "{}")) || {}; } catch (e) { estadoRetos = {}; }
+  try { // retos completados con la versión anterior de la página: quedan cerrados
+    JSON.parse(LS.get("boda_retos", "[]")).forEach((id) => { if (!estadoRetos[id]) estadoRetos[id] = { ts: 0 }; });
+  } catch (e) {}
+  const guardarEstado = () => LS.set("boda_retos_estado", JSON.stringify(estadoRetos));
+  function restante(id) {
+    const e = estadoRetos[id];
+    return e && e.token ? Math.max(0, e.ts + MS_CAMBIO - Date.now()) : 0;
+  }
 
   function pintarRetos() {
     const cont = $("retos");
     cont.innerHTML = "";
     RETOS.forEach((r) => {
+      const hecho = !!estadoRetos[r.id];
+      const queda = restante(r.id);
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "reto" + (r.video ? " reto-video" : "") + (retoActual && retoActual.id === r.id ? " seleccionado" : "") + (hechos.has(r.id) ? " hecho" : "");
-      b.innerHTML = '<span class="num">' + String(RETOS.indexOf(r) + 1).padStart(2, "0") + '</span><span class="txt"></span>' +
-        (r.video ? '<span class="tipo-reto">Video</span>' : "");
+      b.className = "reto" + (r.video ? " reto-video" : "") + (retoActual && retoActual.id === r.id ? " seleccionado" : "") +
+        (hecho ? " hecho" : "") + (hecho && !queda ? " cerrado" : "");
+      let extra = r.video ? '<span class="tipo-reto">Video</span>' : "";
+      if (hecho) {
+        extra = '<span class="estado-reto">' + (r.video ? "Video subido" : "Foto subida") + '</span>' +
+          (queda ? '<span class="cambiar">' + (r.video ? "Cambiar video" : "Cambiar foto") + " · " + Math.ceil(queda / 60000) + " min</span>" : "");
+      }
+      b.innerHTML = '<span class="num">' + String(RETOS.indexOf(r) + 1).padStart(2, "0") + '</span><span class="txt"></span>' + extra;
       b.querySelector(".txt").textContent = r.txt;
-      b.addEventListener("click", () => elegirReto(r));
+      b.addEventListener("click", () => {
+        if (!hecho) return elegirReto(r);
+        if (restante(r.id)) return cambiarReto(r);
+        // reto cerrado: no se puede cambiar
+      });
       cont.appendChild(b);
     });
     if (retoActual) {
-      $("retoActivoTxt").textContent = retoActual.txt + (retoActual.video ? " · graba un video" : "");
+      $("retoActivoTxt").textContent = (reemplazo ? "Cambiando: " : "") + retoActual.txt + (retoActual.video ? " · graba un video" : "");
       $("retoActivo").hidden = false;
     } else {
       $("retoActivo").hidden = true;
@@ -115,11 +140,57 @@
     $("btnVideo").style.order = modoVideo ? "-1" : "";
   }
   function elegirReto(r) {
+    reemplazo = null;
     retoActual = (retoActual && retoActual.id === r.id) ? null : r;
     pintarRetos();
     if (retoActual) $("subir").scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  $("quitarReto").addEventListener("click", () => { retoActual = null; pintarRetos(); });
+  function cambiarReto(r) {
+    if (!pedirNombreSiFalta()) return;
+    const e = estadoRetos[r.id];
+    reemplazo = { retoId: r.id, id: e.id, token: e.token };
+    retoActual = r;
+    pintarRetos();
+    $(r.video ? "inputVideo" : "inputCamara").click();
+  }
+  $("quitarReto").addEventListener("click", () => { retoActual = null; reemplazo = null; pintarRetos(); });
+
+  function completarReto(t, r) {
+    if (!t.retoId) return;
+    const previo = estadoRetos[t.retoId];
+    // Al cambiar la foto, el plazo de 10 minutos sigue contando desde la primera
+    const ts = t.reemplaza && previo && previo.ts ? previo.ts : Date.now();
+    estadoRetos[t.retoId] = { id: r && r.id, token: r && r.token, ts: ts };
+    guardarEstado();
+    if (t.reemplaza && t.reemplaza.id && t.reemplaza.token) {
+      llamarScript({ accion: "reemplazar", id: t.reemplaza.id, token: t.reemplaza.token })
+        .catch((err) => console.warn("No se pudo retirar la foto anterior:", err));
+    }
+    if (!LS.get("boda_ronda", "")) LS.set("boda_ronda", String(Date.now()));
+    pintarRetos();
+  }
+
+  // Aviso de cierre: 10 minutos después del primer reto de esta ronda
+  function revisarCierre() {
+    const inicio = parseInt(LS.get("boda_ronda", "0"), 10) || 0;
+    if (inicio && Date.now() - inicio >= MS_CAMBIO && !procesando && !cola.length) {
+      LS.set("boda_ronda", "");
+      mostrarCierre();
+    }
+    pintarRetos(); // actualiza los minutos que quedan
+  }
+  function mostrarCierre() {
+    $("exito").classList.remove("visible");
+    const faltan = RETOS.filter((r) => !estadoRetos[r.id]).length;
+    $("cierreFaltan").textContent = faltan
+      ? (faltan === 1 ? "Te falta 1 reto. Puedes seguir completándolo." : "Te faltan " + faltan + " retos. Puedes seguir completándolos.")
+      : "Completaste todos los retos.";
+    $("cierre").classList.add("visible");
+  }
+  $("cerrarCierre").addEventListener("click", () => {
+    $("cierre").classList.remove("visible");
+    if (RETOS.some((r) => !estadoRetos[r.id])) $("retosSeccion").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   pintarRetos();
 
   // ---------- Selección de fotos ----------
@@ -143,10 +214,14 @@
     const mensaje = $("mensaje").value.trim();
     const reto = retoActual ? retoActual.txt : "";
     const retoId = retoActual ? retoActual.id : "";
+    const reemplaza = reemplazo;
     archivos.forEach((f, i) => {
-      // El mensaje se adjunta solo a la primera foto del lote
-      encolar({ archivo: f, nombre, mensaje: i === 0 ? mensaje : "", reto, retoId });
+      // El mensaje y el reto se adjuntan solo a la primera foto del lote
+      encolar({ archivo: f, nombre, mensaje: i === 0 ? mensaje : "", reto: i === 0 ? reto : "", retoId: i === 0 ? retoId : "", reemplaza: i === 0 ? reemplaza : null });
     });
+    retoActual = null;
+    reemplazo = null;
+    pintarRetos();
     procesarCola();
   }
   $("inputCamara").addEventListener("change", alElegir);
@@ -223,11 +298,11 @@
       try {
         estado(t, intento === 0 ? "Subiendo…" : "Reintentando (" + intento + "/" + REINTENTOS + ")…", 25);
         const anim = animarBarra(t);
-        await enviar(t);
+        const resp = await enviar(t);
         clearInterval(anim);
         estado(t, "Subida", 100, "ok");
         sumarContador();
-        if (t.retoId) { hechos.add(t.retoId); LS.set("boda_retos", JSON.stringify([...hechos])); pintarRetos(); }
+        completarReto(t, resp);
         if (t.mensaje) { mensajeEnviado = true; $("mensaje").value = ""; }
         t.base64 = null;
         return true;
@@ -331,10 +406,10 @@
     for (let intento = 0; intento <= REINTENTOS; intento++) {
       try {
         if (intento > 0) estado(t, "Reintentando (" + intento + "/" + REINTENTOS + ")…", progresoVideo(t));
-        await enviarVideo(t);
+        const resp = await enviarVideo(t);
         estado(t, "Subido", 100, "ok");
         sumarContador();
-        if (t.retoId) { hechos.add(t.retoId); LS.set("boda_retos", JSON.stringify([...hechos])); pintarRetos(); }
+        completarReto(t, resp);
         if (t.mensaje) { mensajeEnviado = true; $("mensaje").value = ""; }
         return true;
       } catch (err) {
@@ -420,7 +495,7 @@
     if (!t.fileId) throw new Error("Drive no confirmó el video");
 
     estado(t, "Guardando en el álbum…", 99);
-    await llamarScript({ accion: "finalizarVideo", id: t.fileId, nombre: t.nombre, mensaje: t.mensaje, reto: t.reto });
+    return await llamarScript({ accion: "finalizarVideo", id: t.fileId, nombre: t.nombre, mensaje: t.mensaje, reto: t.reto });
   }
 
   // ---------- Compresión con canvas ----------
@@ -465,5 +540,7 @@
     if (navigator.vibrate) navigator.vibrate(60);
   }
   $("cerrarExito").addEventListener("click", () => $("exito").classList.remove("visible"));
+  setInterval(revisarCierre, 15000);
+  revisarCierre();
   $("exito").addEventListener("click", (e) => { if (e.target === $("exito")) $("exito").classList.remove("visible"); });
 })();

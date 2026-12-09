@@ -236,7 +236,23 @@ textarea { resize: none; min-height: 72px; line-height: 1.4; }
 .reto .txt { font-size: 10px; letter-spacing: 2px; line-height: 1.6; color: var(--gris); }
 .reto.seleccionado { background: var(--negro); border-color: var(--negro); color: var(--blanco); }
 .reto.seleccionado .txt { color: var(--blanco); }
-.reto.hecho .num::after { content: "·"; margin-left: 2px; }
+.reto .estado-reto {
+  font-family: var(--sans); text-transform: uppercase; letter-spacing: 2px; font-size: 8px; color: var(--negro);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.reto .estado-reto::before {
+  content: ""; width: 4px; height: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); margin-top: -3px;
+}
+.reto .cambiar {
+  font-family: var(--sans); text-transform: uppercase; letter-spacing: 1px; font-size: 8px; white-space: nowrap;
+  border-bottom: 1px solid currentColor; padding-bottom: 1px; color: var(--negro);
+}
+.reto.hecho { border-color: var(--negro); }
+.reto.cerrado { cursor: default; background: #FAFAF8; border-color: var(--linea); }
+.reto.cerrado .num, .reto.cerrado .txt { color: var(--gris-claro); }
+.reto.cerrado .estado-reto { color: var(--gris); }
+.reto.seleccionado .estado-reto, .reto.seleccionado .cambiar { color: var(--blanco); }
 .reto .tipo-reto {
   font-family: var(--sans); text-transform: uppercase; letter-spacing: 2px; font-size: 8px;
   border: 1px solid currentColor; padding: 3px 7px; color: var(--gris);
@@ -260,6 +276,10 @@ textarea { resize: none; min-height: 72px; line-height: 1.4; }
   font-size: 64px; line-height: 1; margin: 0;
 }
 .exito .linea-vertical { margin: 28px auto; }
+.exito .nota-cierre {
+  font-family: var(--sans); text-transform: uppercase; letter-spacing: 2px; font-size: 10px; color: var(--gris-claro);
+  margin: -24px 0 32px !important;
+}
 .exito p {
   font-family: var(--serif); font-size: 20px; color: var(--gris);
   margin: 0 0 40px; line-height: 1.4;

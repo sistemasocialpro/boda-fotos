@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Montserrat:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="estilos.css?v=6">
+  <link rel="stylesheet" href="estilos.css?v=10">
 </head>
 <body>
   <main class="contenedor">
@@ -90,7 +90,18 @@
     </div>
   </div>
 
+  <!-- Cierre de los 10 minutos -->
+  <div class="exito" id="cierre" role="dialog" aria-modal="true">
+    <div class="caja">
+      <h3>Listo</h3>
+      <div class="linea-vertical"></div>
+      <p>Tus fotos ya se subieron al álbum de Noemí&nbsp;&amp;&nbsp;Eliyah</p>
+      <p class="nota-cierre" id="cierreFaltan"></p>
+      <button type="button" class="btn btn-negro" id="cerrarCierre">Continuar compartiendo</button>
+    </div>
+  </div>
+
   <script src="config.js?v=7"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

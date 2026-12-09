@@ -10,6 +10,7 @@ const FOLDER_ID = "PEGAR_AQUI_ID_DE_LA_CARPETA";
 const NOMBRE_REGISTRO = "Boda - Registro de fotos y mensajes";
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB por foto
 const MAX_VIDEO_BYTES = 600 * 1024 * 1024; // 600 MB por video (≈ 2 minutos)
+const MINUTOS_CAMBIO = 10; // minutos que tiene un invitado para cambiar la foto de un reto
 
 // 👇 Clave de los novios para borrar y restaurar fotos desde la galería (cámbiala si quieres)
 const CLAVE_NOVIOS = "PEGAR_AQUI_CLAVE";
@@ -28,6 +29,7 @@ function doPost(e) {
     if (datos.accion === "finalizarVideo") return responder(finalizarVideo_(datos));
     if (datos.accion === "verificarClave") { revisarClave_(datos.clave); return responder({ ok: true }); }
     if (datos.accion === "ocultar") return responder(ocultar_(datos));
+    if (datos.accion === "reemplazar") return responder(reemplazar_(datos));
     if (!datos.archivo) throw new Error("Falta la foto");
 
     const invitado = limpiar(datos.nombre, 60) || "Invitado";
@@ -65,11 +67,12 @@ function doPost(e) {
     }
 
     // Registro en la hoja de cálculo (fotos + mensajes)
+    const token = Utilities.getUuid(); // permite al invitado cambiar esta foto durante unos minutos
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
       const libro = obtenerRegistro_(carpeta);
-      libro.getSheetByName("Fotos").appendRow([ahora, invitado, reto, archivo.getId(), archivo.getUrl(), mensaje, "foto"]);
+      libro.getSheetByName("Fotos").appendRow([ahora, invitado, reto, archivo.getId(), archivo.getUrl(), mensaje, "foto", "", token]);
       if (mensaje) {
         libro.getSheetByName("Mensajes").appendRow([ahora, invitado, mensaje, archivo.getUrl()]);
       }
@@ -78,7 +81,7 @@ function doPost(e) {
     }
     CacheService.getScriptCache().removeAll(["lista", "lista_todas"]);
 
-    return responder({ ok: true, id: archivo.getId() });
+    return responder({ ok: true, id: archivo.getId(), token: token });
   } catch (err) {
     console.error(err);
     return responder({ ok: false, error: String(err && err.message ? err.message : err) });
@@ -180,7 +183,8 @@ function finalizarVideo_(datos) {
   const id = String(datos.id || "");
   if (!/^[\w-]{10,}$/.test(id)) throw new Error("ID de video inválido");
   const props = PropertiesService.getScriptProperties();
-  if (props.getProperty("video_" + id)) return { ok: true, id: id }; // ya estaba registrado
+  const yaRegistrado = props.getProperty("video_" + id);
+  if (yaRegistrado) return { ok: true, id: id, token: yaRegistrado.length > 1 ? yaRegistrado : "" };
 
   const archivo = DriveApp.getFileById(id);
   let enCarpeta = false;
@@ -199,18 +203,19 @@ function finalizarVideo_(datos) {
   const reto = limpiar(datos.reto, 60);
   const mensaje = limpiar(datos.mensaje, 1000);
   const ahora = new Date();
+  const token = Utilities.getUuid();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const libro = obtenerRegistro_(DriveApp.getFolderById(FOLDER_ID));
-    libro.getSheetByName("Fotos").appendRow([ahora, invitado, reto, id, archivo.getUrl(), mensaje, "video"]);
+    libro.getSheetByName("Fotos").appendRow([ahora, invitado, reto, id, archivo.getUrl(), mensaje, "video", "", token]);
     if (mensaje) libro.getSheetByName("Mensajes").appendRow([ahora, invitado, mensaje, archivo.getUrl()]);
-    props.setProperty("video_" + id, "1");
+    props.setProperty("video_" + id, token);
   } finally {
     lock.releaseLock();
   }
   CacheService.getScriptCache().removeAll(["lista", "lista_todas"]);
-  return { ok: true, id: id };
+  return { ok: true, id: id, token: token };
 }
 
 /* =========================================================
@@ -253,6 +258,36 @@ function ocultar_(datos) {
 }
 
 /* =========================================================
+ *  CAMBIAR FOTO de un reto: el invitado subió una foto nueva y la anterior
+ *  pasa a "Eliminadas". Solo con el código de esa foto y dentro de MINUTOS_CAMBIO.
+ * ========================================================= */
+function reemplazar_(datos) {
+  const id = String(datos.id || "");
+  const token = String(datos.token || "");
+  if (!/^[\w-]{10,}$/.test(id) || token.length < 10) throw new Error("Datos inválidos");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const hoja = obtenerRegistro_(DriveApp.getFolderById(FOLDER_ID)).getSheetByName("Fotos");
+    const n = hoja.getLastRow() - 1;
+    if (n < 1) throw new Error("Foto no encontrada");
+    const filas = hoja.getRange(2, 1, n, 9).getValues();
+    for (let i = 0; i < n; i++) {
+      if (String(filas[i][3]) !== id) continue;
+      if (String(filas[i][8]) !== token) throw new Error("No autorizado");
+      const minutos = (Date.now() - new Date(filas[i][0]).getTime()) / 60000;
+      if (minutos > MINUTOS_CAMBIO + 2) throw new Error("Ya pasaron los " + MINUTOS_CAMBIO + " minutos para cambiarla");
+      hoja.getRange(i + 2, 8).setValue("borrada");
+      CacheService.getScriptCache().removeAll(["lista", "lista_todas"]);
+      return { ok: true };
+    }
+    throw new Error("Foto no encontrada");
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* =========================================================
  *  Ejecuta esta función UNA VEZ desde el editor (botón ▶ Ejecutar)
  *  para dar permisos y comprobar que el FOLDER_ID es correcto.
  * ========================================================= */
@@ -278,14 +313,14 @@ function obtenerRegistro_(carpeta) {
     try {
       const existente = SpreadsheetApp.openById(id);
       const hojaFotos = existente.getSheetByName("Fotos");
-      if (hojaFotos.getRange(1, 8).getValue() !== "Estado") hojaFotos.getRange(1, 7, 1, 2).setValues([["Tipo", "Estado"]]);
+      if (hojaFotos.getRange(1, 9).getValue() !== "Token") hojaFotos.getRange(1, 7, 1, 3).setValues([["Tipo", "Estado", "Token"]]);
       return existente;
     } catch (e) { /* fue borrado: se crea otro */ }
   }
   const libro = SpreadsheetApp.create(NOMBRE_REGISTRO);
   const fotos = libro.getSheets()[0];
   fotos.setName("Fotos");
-  fotos.appendRow(["Fecha", "Invitado", "Reto", "ID archivo", "Enlace", "Mensaje", "Tipo", "Estado"]);
+  fotos.appendRow(["Fecha", "Invitado", "Reto", "ID archivo", "Enlace", "Mensaje", "Tipo", "Estado", "Token"]);
   fotos.setFrozenRows(1);
   const mensajes = libro.insertSheet("Mensajes");
   mensajes.appendRow(["Fecha", "Invitado", "Mensaje", "Foto"]);
