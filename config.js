@@ -4,7 +4,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyz0EbAFrPaiCMe0xKtT
 
 // 2) Datos de la boda
 const BODA = {
-  novia: "Noemi",
+  novia: "Noemí",
   novio: "Eliyah",
   fecha: "20 de marzo de 2027",
   fechaCorta: "20 · 03 · 2027",

@@ -26,7 +26,7 @@
 
   // ---------- Portada ----------
   // Si config.js no cargó, se usan estos valores (los nombres también están escritos en el HTML)
-  const B = Object.assign({ novia: "Noemi", novio: "Eliyah", fecha: "20 de marzo de 2027", fechaCorta: "20 · 03 · 2027" },
+  const B = Object.assign({ novia: "Noemí", novio: "Eliyah", fecha: "20 de marzo de 2027", fechaCorta: "20 · 03 · 2027" },
     typeof BODA === "object" && BODA ? BODA : {});
   const parejas = B.novia + " & " + B.novio;
   const parejasNb = B.novia + " & " + B.novio; // sin salto de línea
