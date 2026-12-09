@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Álbum · Noemi &amp; Eliyah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Montserrat:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css?v=4">
+  <style>
+    .contenedor.ancho { max-width: 1100px; }
+    .portada { padding: 48px 0 32px; }
+
+    .filtros { border-top: 1px solid var(--linea); padding-top: 28px; }
+    .chips {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin: 0 -28px 20px; padding-left: 28px; padding-right: 28px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0; height: 36px; padding: 0 14px; border: 1px solid var(--linea); background: var(--blanco);
+      color: var(--negro); border-radius: 0; cursor: pointer; white-space: nowrap;
+      font-family: var(--sans); text-transform: uppercase; letter-spacing: 2px; font-size: 10px;
+    }
+    .chip .n { color: var(--gris-claro); margin-left: 6px; }
+    .chip.activo { background: var(--negro); border-color: var(--negro); color: var(--blanco); }
+    .chip.activo .n { color: #BDBCB6; }
+
+    .fila { display: flex; gap: 16px; align-items: flex-end; margin-bottom: 24px; }
+    .fila .campo { flex: 1; margin: 0; }
+    select {
+      font-family: var(--sans); text-transform: uppercase; letter-spacing: 2px; font-size: 10px;
+      border: none; border-bottom: 1px solid var(--negro); border-radius: 0; background: transparent;
+      padding: 10px 18px 10px 0; color: var(--negro); -webkit-appearance: none; appearance: none; cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, #1A1A1A 50%), linear-gradient(135deg, #1A1A1A 50%, transparent 50%);
+      background-position: right 4px center, right 0 center; background-size: 4px 4px; background-repeat: no-repeat;
+    }
+
+    .resumen { text-align: center; color: var(--gris-claro); margin: 0 0 20px; }
+    .rejilla { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+    @media (min-width: 640px) { .rejilla { grid-template-columns: repeat(3, 1fr); gap: 6px; } .chips { margin: 0 0 20px; padding: 0 0 6px; flex-wrap: wrap; } }
+    @media (min-width: 960px) { .rejilla { grid-template-columns: repeat(4, 1fr); } }
+    .foto {
+      position: relative; aspect-ratio: 1; background: #F4F4F2; overflow: hidden; cursor: pointer;
+      border: none; padding: 0; display: block; width: 100%;
+    }
+    .foto img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .4s; }
+    .foto img.lista { opacity: 1; }
+    .foto .pie-foto {
+      position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 7px; text-align: left;
+      background: linear-gradient(transparent, rgba(0,0,0,.55)); color: #fff;
+      font-family: var(--sans); text-transform: uppercase; letter-spacing: 1.5px; font-size: 9px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .vacio { text-align: center; padding: 48px 0; }
+    .vacio p { font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--gris); margin: 0; }
+
+    /* Visor */
+    .visor {
+      position: fixed; inset: 0; z-index: 60; background: #0E0E0E; color: #fff;
+      display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity .25s;
+    }
+    .visor.abierto { opacity: 1; pointer-events: auto; }
+    .visor .barra-sup {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: max(14px, env(safe-area-inset-top)) 18px 14px;
+    }
+    .visor .quien { font-family: var(--sans); text-transform: uppercase; letter-spacing: 2px; font-size: 10px; line-height: 1.7; min-width: 0; }
+    .visor .quien span { color: #888780; display: block; }
+    .visor .acciones { display: flex; gap: 8px; flex-shrink: 0; }
+    .visor .acciones a, .visor .acciones button {
+      height: 34px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid #fff; border-radius: 0;
+      background: transparent; color: #fff; text-decoration: none; cursor: pointer;
+      font-family: var(--sans); text-transform: uppercase; letter-spacing: 2px; font-size: 9px;
+    }
+    .visor .marco { flex: 1; position: relative; min-height: 0; }
+    .visor .marco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .visor .nav {
+      position: absolute; top: 0; bottom: 0; width: 30%; background: none; border: none; cursor: pointer; color: #fff;
+      font-family: var(--serif); font-size: 44px; opacity: .6;
+    }
+    .visor .nav.ant { left: 0; text-align: left; padding-left: 14px; }
+    .visor .nav.sig { right: 0; text-align: right; padding-right: 14px; }
+    .visor .contador-visor {
+      text-align: center; padding: 12px 0 max(16px, env(safe-area-inset-bottom));
+      font-family: var(--sans); letter-spacing: 3px; font-size: 10px; color: #888780;
+    }
+  </style>
+</head>
+<body>
+  <main class="contenedor ancho">
+    <header class="portada">
+      <p class="fecha-corta" id="fechaCorta">20 · 03 · 2027</p>
+      <h1>
+        <span class="nombre" id="novia">Noemi</span>
+        <span class="y">&amp;</span>
+        <span class="nombre" id="novio">Eliyah</span>
+      </h1>
+      <div class="linea-vertical"></div>
+      <p class="frase">El álbum de nuestra boda</p>
+    </header>
+
+    <section class="filtros">
+      <div class="chips" id="chips"></div>
+      <div class="fila">
+        <div class="campo">
+          <label for="buscar">Buscar por invitado</label>
+          <input type="text" id="buscar" placeholder="Nombre" autocomplete="off">
+        </div>
+        <select id="orden" aria-label="Orden">
+          <option value="nuevas">Más nuevas</option>
+          <option value="viejas">Más antiguas</option>
+        </select>
+      </div>
+    </section>
+
+    <p class="resumen etiqueta" id="resumen">Cargando fotos…</p>
+    <div class="rejilla" id="rejilla"></div>
+    <div class="vacio" id="vacio" hidden><p id="vacioTxt">Aún no hay fotos</p></div>
+
+    <footer class="pie" style="margin-top:48px">
+      <p class="firma">Con amor, <span id="pieNombres">Noemi &amp; Eliyah</span></p>
+    </footer>
+  </main>
+
+  <div class="visor" id="visor" role="dialog" aria-modal="true">
+    <div class="barra-sup">
+      <div class="quien" id="visorQuien"></div>
+      <div class="acciones">
+        <a id="visorDescargar" href="#" target="_blank" rel="noopener">Descargar</a>
+        <button type="button" id="visorCerrar">Cerrar</button>
+      </div>
+    </div>
+    <div class="marco">
+      <img id="visorImg" alt="">
+      <button type="button" class="nav ant" id="visorAnt" aria-label="Anterior">‹</button>
+      <button type="button" class="nav sig" id="visorSig" aria-label="Siguiente">›</button>
+    </div>
+    <div class="contador-visor" id="visorCont"></div>
+  </div>
+
+  <script src="config.js?v=4"></script>
+  <script>
+  (function () {
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const B = Object.assign({ novia: "Noemi", novio: "Eliyah", fechaCorta: "20 · 03 · 2027" }, typeof BODA === "object" && BODA ? BODA : {});
+    $("novia").textContent = B.novia;
+    $("novio").textContent = B.novio;
+    $("fechaCorta").textContent = B.fechaCorta;
+    $("pieNombres").textContent = B.novia + " & " + B.novio;
+
+    // Mismos retos que en la página de invitados, en el mismo orden
+    const RETOS = ["Foto con los novios", "Con alguien que no conocías", "El baile más loco", "Foto de tu mesa", "Selfie grupal", "El brindis"];
+    const SIN_RETO = "__libre__";
+
+    let fotos = [];
+    let filtro = "todas";
+    let visibles = [];
+    let actual = -1;
+
+    const mini = (id) => "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w600";
+    const grande = (id) => "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w2000";
+    const descargar = (id) => "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(id);
+    const normal = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+    async function cargar() {
+      try {
+        const res = await fetch(SCRIPT_URL + "?accion=listar&t=" + Date.now(), { redirect: "follow" });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || "error");
+        fotos = json.fotos || [];
+        pintarChips();
+        pintar();
+      } catch (err) {
+        console.warn(err);
+        $("resumen").textContent = "No se pudieron cargar las fotos. Revisa tu conexión.";
+      }
+    }
+
+    function contar(clave) {
+      if (clave === "todas") return fotos.length;
+      if (clave === SIN_RETO) return fotos.filter((f) => !f.reto).length;
+      return fotos.filter((f) => f.reto === clave).length;
+    }
+
+    function pintarChips() {
+      const opciones = [{ clave: "todas", txt: "Todas" }]
+        .concat(RETOS.map((r) => ({ clave: r, txt: r })))
+        .concat([{ clave: SIN_RETO, txt: "Sin reto" }]);
+      // Retos que no estén en la lista (por si se cambian en el futuro)
+      fotos.forEach((f) => { if (f.reto && RETOS.indexOf(f.reto) < 0 && !opciones.some((o) => o.clave === f.reto)) opciones.push({ clave: f.reto, txt: f.reto }); });
+      const cont = $("chips");
+      cont.innerHTML = "";
+      opciones.forEach((o) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip" + (filtro === o.clave ? " activo" : "");
+        b.textContent = o.txt;
+        const n = document.createElement("span");
+        n.className = "n";
+        n.textContent = contar(o.clave);
+        b.appendChild(n);
+        b.addEventListener("click", () => { filtro = o.clave; pintarChips(); pintar(); });
+        cont.appendChild(b);
+      });
+    }
+
+    function pintar() {
+      const q = normal($("buscar").value.trim());
+      visibles = fotos.filter((f) => {
+        if (filtro === SIN_RETO && f.reto) return false;
+        if (filtro !== "todas" && filtro !== SIN_RETO && f.reto !== filtro) return false;
+        if (q && normal(f.nombre).indexOf(q) < 0) return false;
+        return true;
+      });
+      if ($("orden").value === "viejas") visibles.reverse();
+
+      const rej = $("rejilla");
+      rej.innerHTML = "";
+      visibles.forEach((f, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "foto";
+        const img = document.createElement("img");
+        img.loading = "lazy";
+        img.alt = "Foto de " + f.nombre;
+        img.onload = () => img.classList.add("lista");
+        img.src = mini(f.id);
+        const pie = document.createElement("div");
+        pie.className = "pie-foto";
+        pie.textContent = f.nombre;
+        b.append(img, pie);
+        b.addEventListener("click", () => abrir(i));
+        rej.appendChild(b);
+      });
+
+      const n = visibles.length;
+      $("resumen").textContent = n === 1 ? "1 foto" : n + " fotos";
+      $("vacio").hidden = n > 0;
+      $("vacioTxt").textContent = fotos.length ? "No hay fotos con este filtro" : "Aún no hay fotos";
+    }
+
+    // Visor
+    function abrir(i) {
+      actual = i;
+      const f = visibles[i];
+      if (!f) return;
+      $("visorImg").src = mini(f.id);         // se ve rápido…
+      const hd = new Image();                  // …y luego en alta calidad
+      hd.onload = () => { if (visibles[actual] === f) $("visorImg").src = hd.src; };
+      hd.src = grande(f.id);
+      $("visorQuien").innerHTML = "";
+      $("visorQuien").append("Foto de " + f.nombre);
+      const s = document.createElement("span");
+      const fecha = new Date(f.fecha);
+      s.textContent = (f.reto ? f.reto + " · " : "") + (isNaN(fecha) ? "" : fecha.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }));
+      $("visorQuien").appendChild(s);
+      $("visorDescargar").href = descargar(f.id);
+      $("visorCont").textContent = (i + 1) + " / " + visibles.length;
+      $("visor").classList.add("abierto");
+      document.body.style.overflow = "hidden";
+    }
+    function cerrar() { $("visor").classList.remove("abierto"); document.body.style.overflow = ""; actual = -1; }
+    function mover(d) { if (actual < 0 || !visibles.length) return; abrir((actual + d + visibles.length) % visibles.length); }
+
+    $("visorCerrar").addEventListener("click", cerrar);
+    $("visorAnt").addEventListener("click", () => mover(-1));
+    $("visorSig").addEventListener("click", () => mover(1));
+    document.addEventListener("keydown", (e) => {
+      if (actual < 0) return;
+      if (e.key === "Escape") cerrar();
+      if (e.key === "ArrowLeft") mover(-1);
+      if (e.key === "ArrowRight") mover(1);
+    });
+    let x0 = null;
+    $("visor").addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    $("visor").addEventListener("touchend", (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 50) mover(dx < 0 ? 1 : -1);
+      x0 = null;
+    });
+
+    $("buscar").addEventListener("input", pintar);
+    $("orden").addEventListener("change", pintar);
+    cargar();
+  })();
+  </script>
+</body>
+</html>

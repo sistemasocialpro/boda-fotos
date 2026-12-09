@@ -7,6 +7,7 @@ Los invitados escanean un QR, toman o eligen fotos desde el celular (sin app ni 
 | `index.html` | La página de los invitados: https://sistemasocialpro.github.io/boda-fotos/ |
 | `proyector.html` | Presentación de fotos para la pantalla del salón: https://sistemasocialpro.github.io/boda-fotos/proyector.html |
 | `qr.html` | El QR listo para imprimir: https://sistemasocialpro.github.io/boda-fotos/qr.html |
+| `galeria.html` | Álbum para los novios, con filtros por reto y búsqueda por invitado: https://sistemasocialpro.github.io/boda-fotos/galeria.html (no está enlazada en la página de invitados) |
 | `config.js` | **El único archivo que tienes que editar** (URL del script, nombres, fecha) |
 | `Code.gs` | El "servidor". Se pega en Google Apps Script (la web no lo usa directamente) |
 
