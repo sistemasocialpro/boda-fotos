@@ -9,6 +9,10 @@ const FOLDER_ID = "PEGAR_AQUI_ID_DE_LA_CARPETA";
 
 const NOMBRE_REGISTRO = "Boda - Registro de fotos y mensajes";
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB por foto
+const MAX_VIDEO_BYTES = 600 * 1024 * 1024; // 600 MB por video (≈ 2 minutos)
+
+// Páginas que pueden subir videos directo a Drive
+const ORIGENES = ["https://sistemasocialpro.github.io", "http://localhost:8765"];
 
 /* =========================================================
  *  POST: recibe una foto { nombre, mensaje, reto, archivo (base64), tipo }
@@ -17,6 +21,8 @@ function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) throw new Error("No llegaron datos");
     const datos = JSON.parse(e.postData.contents);
+    if (datos.accion === "iniciarVideo") return responder(iniciarVideo_(datos));
+    if (datos.accion === "finalizarVideo") return responder(finalizarVideo_(datos));
     if (!datos.archivo) throw new Error("Falta la foto");
 
     const invitado = limpiar(datos.nombre, 60) || "Invitado";
@@ -58,7 +64,7 @@ function doPost(e) {
     lock.waitLock(20000);
     try {
       const libro = obtenerRegistro_(carpeta);
-      libro.getSheetByName("Fotos").appendRow([ahora, invitado, reto, archivo.getId(), archivo.getUrl(), mensaje]);
+      libro.getSheetByName("Fotos").appendRow([ahora, invitado, reto, archivo.getId(), archivo.getUrl(), mensaje, "foto"]);
       if (mensaje) {
         libro.getSheetByName("Mensajes").appendRow([ahora, invitado, mensaje, archivo.getUrl()]);
       }
@@ -90,7 +96,7 @@ function doGet(e) {
 
     const carpeta = DriveApp.getFolderById(FOLDER_ID);
     const hoja = obtenerRegistro_(carpeta).getSheetByName("Fotos");
-    const filas = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, 4).getValues() : [];
+    const filas = hoja.getLastRow() > 1 ? hoja.getRange(2, 1, hoja.getLastRow() - 1, 7).getValues() : [];
 
     const fotos = filas
       .filter(function (f) { return f[3]; })
@@ -99,6 +105,7 @@ function doGet(e) {
           id: String(f[3]),
           nombre: String(f[1] || "Invitado"),
           reto: String(f[2] || ""),
+          tipo: f[6] === "video" ? "video" : "foto",
           fecha: f[0] instanceof Date ? f[0].toISOString() : String(f[0])
         };
       })
@@ -114,6 +121,90 @@ function doGet(e) {
 }
 
 /* =========================================================
+ *  VIDEOS: el navegador sube el video en partes directo a Drive.
+ *  1) iniciarVideo: crea la subida y devuelve una URL de un solo uso.
+ *  2) finalizarVideo: comparte el video y lo anota en el registro.
+ * ========================================================= */
+function iniciarVideo_(datos) {
+  const invitado = limpiar(datos.nombre, 60) || "Invitado";
+  const reto = limpiar(datos.reto, 60);
+  const mensaje = limpiar(datos.mensaje, 1000);
+  const tamano = Number(datos.tamano);
+  if (!(tamano > 0)) throw new Error("Tamaño de video inválido");
+  if (tamano > MAX_VIDEO_BYTES) throw new Error("El video es demasiado pesado");
+
+  const tipos = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/3gpp": "3gp", "video/x-matroska": "mkv", "video/x-m4v": "m4v" };
+  let tipo = String(datos.tipo || "").toLowerCase();
+  if (!tipos[tipo]) {
+    const porExt = { mp4: "video/mp4", mov: "video/quicktime", m4v: "video/x-m4v", webm: "video/webm", "3gp": "video/3gpp", mkv: "video/x-matroska" };
+    tipo = porExt[String(datos.extension || "").toLowerCase()] || "video/mp4";
+  }
+  const origen = ORIGENES.indexOf(datos.origen) >= 0 ? datos.origen : ORIGENES[0];
+
+  const sello = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd_HH-mm-ss");
+  const partes = [nombreSeguro(invitado), sello];
+  if (reto) partes.push(nombreSeguro(reto));
+  let descripcion = "Invitado: " + invitado;
+  if (reto) descripcion += "\nReto: " + reto;
+  if (mensaje) descripcion += "\nMensaje: " + mensaje;
+
+  const res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id&supportsAllDrives=true", {
+    method: "post",
+    contentType: "application/json; charset=UTF-8",
+    headers: {
+      Authorization: "Bearer " + ScriptApp.getOAuthToken(),
+      "X-Upload-Content-Type": tipo,
+      "X-Upload-Content-Length": String(tamano),
+      Origin: origen
+    },
+    payload: JSON.stringify({ name: partes.join("_") + "." + tipos[tipo], parents: [FOLDER_ID], mimeType: tipo, description: descripcion }),
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) throw new Error("Drive no aceptó el video (" + res.getResponseCode() + ")");
+  const h = res.getAllHeaders();
+  const url = h.Location || h.location;
+  if (!url) throw new Error("Drive no devolvió la URL de subida");
+  return { ok: true, uploadUrl: url };
+}
+
+function finalizarVideo_(datos) {
+  const id = String(datos.id || "");
+  if (!/^[\w-]{10,}$/.test(id)) throw new Error("ID de video inválido");
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty("video_" + id)) return { ok: true, id: id }; // ya estaba registrado
+
+  const archivo = DriveApp.getFileById(id);
+  let enCarpeta = false;
+  const padres = archivo.getParents();
+  while (padres.hasNext()) if (padres.next().getId() === FOLDER_ID) enCarpeta = true;
+  if (!enCarpeta) throw new Error("El video no está en la carpeta del álbum");
+  if (!/^video\//.test(archivo.getMimeType())) throw new Error("El archivo no es un video");
+
+  try {
+    archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (errCompartir) {
+    console.warn("No se pudo compartir el video: " + errCompartir);
+  }
+
+  const invitado = limpiar(datos.nombre, 60) || "Invitado";
+  const reto = limpiar(datos.reto, 60);
+  const mensaje = limpiar(datos.mensaje, 1000);
+  const ahora = new Date();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const libro = obtenerRegistro_(DriveApp.getFolderById(FOLDER_ID));
+    libro.getSheetByName("Fotos").appendRow([ahora, invitado, reto, id, archivo.getUrl(), mensaje, "video"]);
+    if (mensaje) libro.getSheetByName("Mensajes").appendRow([ahora, invitado, mensaje, archivo.getUrl()]);
+    props.setProperty("video_" + id, "1");
+  } finally {
+    lock.releaseLock();
+  }
+  CacheService.getScriptCache().remove("lista");
+  return { ok: true, id: id };
+}
+
+/* =========================================================
  *  Ejecuta esta función UNA VEZ desde el editor (botón ▶ Ejecutar)
  *  para dar permisos y comprobar que el FOLDER_ID es correcto.
  * ========================================================= */
@@ -122,6 +213,12 @@ function probarConfiguracion() {
   const libro = obtenerRegistro_(carpeta);
   console.log("✅ Carpeta encontrada: " + carpeta.getName());
   console.log("✅ Registro listo: " + libro.getUrl());
+  const prueba = UrlFetchApp.fetch("https://www.googleapis.com/drive/v3/about?fields=user", {
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+  if (prueba.getResponseCode() === 200) console.log("✅ Permiso para subir videos listo");
+  else console.log("⚠️ Videos: Drive respondió " + prueba.getResponseCode() + " → " + prueba.getContentText().slice(0, 300));
 }
 
 /* ---------------- utilidades ---------------- */
@@ -130,12 +227,17 @@ function obtenerRegistro_(carpeta) {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty("REGISTRO_ID");
   if (id) {
-    try { return SpreadsheetApp.openById(id); } catch (e) { /* fue borrado: se crea otro */ }
+    try {
+      const existente = SpreadsheetApp.openById(id);
+      const hojaFotos = existente.getSheetByName("Fotos");
+      if (hojaFotos.getRange(1, 7).getValue() !== "Tipo") hojaFotos.getRange(1, 7).setValue("Tipo");
+      return existente;
+    } catch (e) { /* fue borrado: se crea otro */ }
   }
   const libro = SpreadsheetApp.create(NOMBRE_REGISTRO);
   const fotos = libro.getSheets()[0];
   fotos.setName("Fotos");
-  fotos.appendRow(["Fecha", "Invitado", "Reto", "ID archivo", "Enlace", "Mensaje"]);
+  fotos.appendRow(["Fecha", "Invitado", "Reto", "ID archivo", "Enlace", "Mensaje", "Tipo"]);
   fotos.setFrozenRows(1);
   const mensajes = libro.insertSheet("Mensajes");
   mensajes.appendRow(["Fecha", "Invitado", "Mensaje", "Foto"]);

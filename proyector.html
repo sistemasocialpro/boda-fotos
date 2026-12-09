@@ -81,7 +81,7 @@
 
   <div class="ayuda etq">Clic o F: pantalla completa · Flecha derecha: siguiente</div>
 
-  <script src="config.js?v=3"></script>
+  <script src="config.js?v=5"></script>
   <script>
   (function () {
     "use strict";
@@ -179,7 +179,7 @@
       autor.classList.remove("visible");
       setTimeout(() => {
         autor.innerHTML = "";
-        autor.append("Foto de " + (foto.nombre || "Invitado"));
+        autor.append((foto.tipo === "video" ? "Video de " : "Foto de ") + (foto.nombre || "Invitado"));
         if (foto.reto) {
           const r = document.createElement("span");
           r.className = "reto";

@@ -4,6 +4,9 @@
   const LADO_MAX = 2000;
   const CALIDAD = 0.8;
   const REINTENTOS = 3;
+  const VIDEO_MAX_SEG = 120;                 // 2 minutos
+  const VIDEO_MAX_BYTES = 600 * 1024 * 1024; // 600 MB
+  const TROZO = 8 * 1024 * 1024;             // los videos se suben en partes de 8 MB
 
   const RETOS = [
     { id: "con-los-novios", txt: "Foto con los novios" },
@@ -73,7 +76,7 @@
   function pintarContador() {
     const c = parseInt(LS.get("boda_contador", "0"), 10) || 0;
     $("contador").textContent = c;
-    $("contadorTxt").textContent = c === 1 ? "foto" : "fotos";
+    $("contadorTxt").textContent = c === 1 ? "recuerdo" : "recuerdos";
   }
   function sumarContador() {
     LS.set("boda_contador", String((parseInt(LS.get("boda_contador", "0"), 10) || 0) + 1));
@@ -122,10 +125,11 @@
     return false;
   }
   $("btnCamara").addEventListener("click", () => { if (pedirNombreSiFalta()) $("inputCamara").click(); });
+  $("btnVideo").addEventListener("click", () => { if (pedirNombreSiFalta()) $("inputVideo").click(); });
   $("btnGaleria").addEventListener("click", () => { if (pedirNombreSiFalta()) $("inputGaleria").click(); });
 
   function alElegir(e) {
-    const archivos = Array.from(e.target.files || []).filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));
+    const archivos = Array.from(e.target.files || []).filter((f) => esVideo(f) || /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));
     e.target.value = "";
     if (!archivos.length) return;
     const nombre = obtenerNombre();
@@ -139,27 +143,37 @@
     procesarCola();
   }
   $("inputCamara").addEventListener("change", alElegir);
+  $("inputVideo").addEventListener("change", alElegir);
   $("inputGaleria").addEventListener("change", alElegir);
+
+  function esVideo(f) { return /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(f.name); }
 
   // ---------- Cola ----------
   const cola = [];
   let procesando = false;
   let exitosLote = 0;
+  let videosLote = 0;
   let mensajeEnviado = false;
 
   function encolar(datos) {
     const li = document.createElement("li");
     li.className = "item";
+    const video = esVideo(datos.archivo);
     li.innerHTML =
-      '<img alt="">' +
+      (video ? '<video muted playsinline preload="metadata"></video>' : '<img alt="">') +
       '<div class="info"><div class="estado">En espera…</div><div class="barra"><span></span></div></div>';
-    const img = li.querySelector("img");
     const url = URL.createObjectURL(datos.archivo);
-    img.onload = () => URL.revokeObjectURL(url);
-    img.onerror = () => { URL.revokeObjectURL(url); img.style.visibility = "hidden"; };
-    img.src = url;
+    if (video) {
+      const v = li.querySelector("video");
+      v.src = url + "#t=0.1"; // primer cuadro como miniatura
+    } else {
+      const img = li.querySelector("img");
+      img.onload = () => URL.revokeObjectURL(url);
+      img.onerror = () => { URL.revokeObjectURL(url); img.style.visibility = "hidden"; };
+      img.src = url;
+    }
     $("cola").prepend(li);
-    const tarea = Object.assign({ li, intentos: 0, base64: null }, datos);
+    const tarea = Object.assign({ li, intentos: 0, base64: null, esVideo: video }, datos);
     cola.push(tarea);
     return tarea;
   }
@@ -176,13 +190,14 @@
     procesando = true;
     while (cola.length) {
       const t = cola.shift();
-      const ok = await subirConReintentos(t);
-      if (ok) exitosLote++;
+      const ok = t.esVideo ? await subirVideoConReintentos(t) : await subirConReintentos(t);
+      if (ok) { exitosLote++; if (t.esVideo) videosLote++; }
     }
     procesando = false;
     if (exitosLote > 0) {
-      mostrarExito(exitosLote);
+      mostrarExito(exitosLote, videosLote);
       exitosLote = 0;
+      videosLote = 0;
     }
   }
 
@@ -277,6 +292,130 @@
 
   function esperar(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
+  // ---------- Videos (subida por partes, directo a Drive) ----------
+  function duracionVideo(archivo) {
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      const url = URL.createObjectURL(archivo);
+      const listo = (d) => { URL.revokeObjectURL(url); resolve(d); };
+      v.preload = "metadata";
+      v.muted = true;
+      v.onloadedmetadata = () => listo(isFinite(v.duration) ? v.duration : null);
+      v.onerror = () => listo(null); // formato que el navegador no lee: no se puede medir
+      setTimeout(() => listo(null), 8000);
+      v.src = url;
+    });
+  }
+
+  async function subirVideoConReintentos(t) {
+    if (!t.validado) {
+      estado(t, "Revisando video…", 3);
+      if (t.archivo.size > VIDEO_MAX_BYTES) {
+        estado(t, "El video es demasiado pesado (máx. 600 MB)", 100, "error");
+        return false;
+      }
+      const d = await duracionVideo(t.archivo);
+      if (d !== null && d > VIDEO_MAX_SEG + 2) {
+        estado(t, "El video dura más de 2 minutos", 100, "error");
+        return false;
+      }
+      t.validado = true;
+    }
+    for (let intento = 0; intento <= REINTENTOS; intento++) {
+      try {
+        if (intento > 0) estado(t, "Reintentando (" + intento + "/" + REINTENTOS + ")…", progresoVideo(t));
+        await enviarVideo(t);
+        estado(t, "Subido", 100, "ok");
+        sumarContador();
+        if (t.retoId) { hechos.add(t.retoId); LS.set("boda_retos", JSON.stringify([...hechos])); pintarRetos(); }
+        if (t.mensaje) { mensajeEnviado = true; $("mensaje").value = ""; }
+        return true;
+      } catch (err) {
+        console.warn("Error al subir video:", err);
+        if (intento < REINTENTOS) await esperar(2000 * (intento + 1));
+      }
+    }
+    estado(t, "No se pudo subir. Revisa tu conexión.", progresoVideo(t), "error");
+    agregarBotonReintentar(t);
+    return false;
+  }
+
+  function progresoVideo(t) {
+    return Math.max(3, Math.round(((t.enviado || 0) / t.archivo.size) * 97));
+  }
+
+  async function llamarScript(datos) {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(datos),
+      redirect: "follow"
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const json = JSON.parse(await res.text());
+    if (!json.ok) throw new Error(json.error || "Error del servidor");
+    return json;
+  }
+
+  // Lee hasta dónde llegó el video según la respuesta de Drive
+  function leerRango(res, porDefecto) {
+    const r = res.headers.get("Range");
+    if (!r) return porDefecto;
+    const m = /bytes=0-(\d+)/.exec(r);
+    return m ? parseInt(m[1], 10) + 1 : porDefecto;
+  }
+
+  async function enviarVideo(t) {
+    if (!configurado) throw new Error("SCRIPT_URL no configurada");
+    const f = t.archivo;
+    const total = f.size;
+
+    if (!t.uploadUrl) {
+      estado(t, "Preparando video…", 3);
+      const r = await llamarScript({
+        accion: "iniciarVideo",
+        nombre: t.nombre, mensaje: t.mensaje, reto: t.reto,
+        tipo: f.type || "video/mp4", tamano: total,
+        extension: (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1] || "",
+        origen: location.origin
+      });
+      t.uploadUrl = r.uploadUrl;
+      t.enviado = 0;
+    } else if (!t.fileId) {
+      // Retomar: preguntar a Drive cuánto llegó
+      const res = await fetch(t.uploadUrl, { method: "PUT", headers: { "Content-Range": "bytes */" + total } });
+      if (res.status === 308) t.enviado = leerRango(res, 0);
+      else if (res.ok) { t.fileId = (await res.json()).id; t.enviado = total; }
+      else if (res.status === 404 || res.status === 410) { t.uploadUrl = null; t.enviado = 0; throw new Error("La subida expiró"); }
+      else throw new Error("HTTP " + res.status);
+    }
+
+    while (!t.fileId && t.enviado < total) {
+      const fin = Math.min(t.enviado + TROZO, total);
+      estado(t, "Subiendo video… " + progresoVideo(t) + "% · no cierres esta página", progresoVideo(t));
+      const res = await fetch(t.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Range": "bytes " + t.enviado + "-" + (fin - 1) + "/" + total },
+        body: f.slice(t.enviado, fin)
+      });
+      if (res.status === 308) {
+        t.enviado = leerRango(res, fin);
+      } else if (res.ok) {
+        t.fileId = (await res.json()).id;
+        t.enviado = total;
+      } else if (res.status === 404 || res.status === 410) {
+        t.uploadUrl = null; t.enviado = 0;
+        throw new Error("La subida expiró");
+      } else {
+        throw new Error("HTTP " + res.status);
+      }
+    }
+    if (!t.fileId) throw new Error("Drive no confirmó el video");
+
+    estado(t, "Guardando en el álbum…", 99);
+    await llamarScript({ accion: "finalizarVideo", id: t.fileId, nombre: t.nombre, mensaje: t.mensaje, reto: t.reto });
+  }
+
   // ---------- Compresión con canvas ----------
   function cargarImagen(archivo) {
     return new Promise((resolve, reject) => {
@@ -307,10 +446,12 @@
   }
 
   // ---------- Éxito ----------
-  function mostrarExito(n) {
-    let txt = n === 1
-      ? "Tu foto ya está en el álbum de " + parejasNb
-      : "Tus " + n + " fotos ya están en el álbum de " + parejasNb;
+  function mostrarExito(n, videos) {
+    let txt;
+    if (n === 1) txt = (videos ? "Tu video" : "Tu foto") + " ya está en el álbum de " + parejasNb;
+    else if (videos === n) txt = "Tus " + n + " videos ya están en el álbum de " + parejasNb;
+    else if (videos) txt = "Tus fotos y videos ya están en el álbum de " + parejasNb;
+    else txt = "Tus " + n + " fotos ya están en el álbum de " + parejasNb;
     if (mensajeEnviado) { txt += ". Tu mensaje también les llegó."; mensajeEnviado = false; }
     $("exitoTxt").textContent = txt;
     $("exito").classList.add("visible");

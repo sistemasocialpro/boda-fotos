@@ -9,7 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Montserrat:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="estilos.css?v=4">
+  <link rel="stylesheet" href="estilos.css?v=5">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     .contenedor.ancho { max-width: 1100px; }
     .portada { padding: 48px 0 32px; }
@@ -55,8 +56,57 @@
       font-family: var(--sans); text-transform: uppercase; letter-spacing: 1.5px; font-size: 9px;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .foto.es-video::after {
+      content: ""; position: absolute; top: 50%; left: 50%; width: 0; height: 0; transform: translate(-35%, -50%);
+      border-left: 18px solid #fff; border-top: 11px solid transparent; border-bottom: 11px solid transparent;
+      filter: drop-shadow(0 1px 4px rgba(0,0,0,.5));
+    }
+    .foto.es-video { background: #2A2A28; }
+    .foto .etq-video {
+      position: absolute; top: 7px; left: 7px; color: #fff; background: rgba(0,0,0,.45); padding: 3px 6px;
+      font-family: var(--sans); text-transform: uppercase; letter-spacing: 1.5px; font-size: 8px;
+    }
+    .visor.video .nav { width: 44px; top: 30%; bottom: 30%; }
+    .visor .marco iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
     .vacio { text-align: center; padding: 48px 0; }
     .vacio p { font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--gris); margin: 0; }
+
+    /* Menú (tres rayitas) */
+    .btn-menu {
+      position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 40;
+      width: 44px; height: 44px; border: none; background: rgba(255,255,255,.92); cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0;
+    }
+    .btn-menu span { display: block; width: 22px; height: 1px; background: var(--negro); }
+    .velo {
+      position: fixed; inset: 0; z-index: 45; background: rgba(26,26,26,.35);
+      opacity: 0; pointer-events: none; transition: opacity .25s;
+    }
+    .menu {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 50; width: min(360px, 100%);
+      background: var(--blanco); border-left: 1px solid var(--linea);
+      transform: translateX(100%); transition: transform .3s ease;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: max(20px, env(safe-area-inset-top)) 28px max(28px, env(safe-area-inset-bottom));
+    }
+    body.menu-abierto .velo { opacity: 1; pointer-events: auto; }
+    body.menu-abierto .menu { transform: none; }
+    body.menu-abierto { overflow: hidden; }
+    .menu .cerrar-menu {
+      display: block; margin: 0 0 8px auto; height: 44px; padding: 0; border: none; background: none; cursor: pointer;
+      font-family: var(--sans); text-transform: uppercase; letter-spacing: 3px; font-size: 10px; color: var(--gris);
+    }
+    .menu .titulo-menu { font-family: var(--serif); font-style: italic; font-size: 30px; margin: 0 0 4px; text-align: center; }
+    .menu .sub { margin-bottom: 24px; }
+    .menu .bloque { border-top: 1px solid var(--linea); padding: 24px 0; }
+    .menu .bloque > .etiqueta { display: block; color: var(--gris); margin: 0 0 14px; text-align: center; }
+    .menu #menuQr { display: flex; justify-content: center; }
+    .menu #menuQr img, .menu #menuQr canvas { width: 180px !important; height: 180px !important; }
+    .menu .url-invitados {
+      text-align: center; font-size: 11px; color: var(--gris-claro); margin: 12px 0 16px; word-break: break-all;
+    }
+    .menu .btn { margin-bottom: 10px; text-decoration: none; }
+    .menu .ayuda-menu { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--gris); text-align: center; margin: 0; }
 
     /* Visor */
     .visor {
@@ -91,6 +141,39 @@
   </style>
 </head>
 <body>
+  <button type="button" class="btn-menu" id="abrirMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="velo" id="velo"></div>
+  <nav class="menu" id="menu" aria-label="Menú de los novios" aria-hidden="true">
+    <button type="button" class="cerrar-menu" id="cerrarMenu">Cerrar</button>
+    <p class="titulo-menu">Para los novios</p>
+    <p class="sub etiqueta">Comparte el álbum con tus invitados</p>
+
+    <div class="bloque">
+      <span class="etiqueta">Código QR para las mesas</span>
+      <div id="menuQr"></div>
+      <p class="url-invitados" id="menuUrl"></p>
+      <a class="btn btn-negro" href="qr.html" target="_blank" rel="noopener">Imprimir QR</a>
+    </div>
+
+    <div class="bloque">
+      <span class="etiqueta">Enviar el link</span>
+      <a class="btn btn-negro" id="menuWhatsapp" href="#" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+      <button type="button" class="btn btn-borde" id="menuCopiar">Copiar link</button>
+    </div>
+
+    <div class="bloque">
+      <span class="etiqueta">Pantalla del salón</span>
+      <a class="btn btn-negro" href="proyector.html" target="_blank" rel="noopener">Abrir proyector</a>
+      <p class="ayuda-menu">Ábrelo en la computadora conectada a la pantalla y presiona F para pantalla completa.</p>
+    </div>
+
+    <div class="bloque">
+      <a class="btn btn-borde" href="./" target="_blank" rel="noopener">Ver página de invitados</a>
+    </div>
+  </nav>
+
   <main class="contenedor ancho">
     <header class="portada">
       <p class="fecha-corta" id="fechaCorta">20 · 03 · 2027</p>
@@ -136,13 +219,14 @@
     </div>
     <div class="marco">
       <img id="visorImg" alt="">
+      <iframe id="visorVideo" allow="autoplay; fullscreen" allowfullscreen hidden></iframe>
       <button type="button" class="nav ant" id="visorAnt" aria-label="Anterior">‹</button>
       <button type="button" class="nav sig" id="visorSig" aria-label="Siguiente">›</button>
     </div>
     <div class="contador-visor" id="visorCont"></div>
   </div>
 
-  <script src="config.js?v=4"></script>
+  <script src="config.js?v=5"></script>
   <script>
   (function () {
     "use strict";
@@ -156,6 +240,7 @@
     // Mismos retos que en la página de invitados, en el mismo orden
     const RETOS = ["Foto con los novios", "Con alguien que no conocías", "El baile más loco", "Foto de tu mesa", "Selfie grupal", "El brindis"];
     const SIN_RETO = "__libre__";
+    const VIDEOS = "__videos__";
 
     let fotos = [];
     let filtro = "todas";
@@ -164,6 +249,7 @@
 
     const mini = (id) => "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w600";
     const grande = (id) => "https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w2000";
+    const reproductor = (id) => "https://drive.google.com/file/d/" + encodeURIComponent(id) + "/preview";
     const descargar = (id) => "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(id);
     const normal = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -183,12 +269,13 @@
 
     function contar(clave) {
       if (clave === "todas") return fotos.length;
+      if (clave === VIDEOS) return fotos.filter((f) => f.tipo === "video").length;
       if (clave === SIN_RETO) return fotos.filter((f) => !f.reto).length;
       return fotos.filter((f) => f.reto === clave).length;
     }
 
     function pintarChips() {
-      const opciones = [{ clave: "todas", txt: "Todas" }]
+      const opciones = [{ clave: "todas", txt: "Todas" }, { clave: VIDEOS, txt: "Videos" }]
         .concat(RETOS.map((r) => ({ clave: r, txt: r })))
         .concat([{ clave: SIN_RETO, txt: "Sin reto" }]);
       // Retos que no estén en la lista (por si se cambian en el futuro)
@@ -212,8 +299,9 @@
     function pintar() {
       const q = normal($("buscar").value.trim());
       visibles = fotos.filter((f) => {
+        if (filtro === VIDEOS && f.tipo !== "video") return false;
         if (filtro === SIN_RETO && f.reto) return false;
-        if (filtro !== "todas" && filtro !== SIN_RETO && f.reto !== filtro) return false;
+        if (filtro !== "todas" && filtro !== SIN_RETO && filtro !== VIDEOS && f.reto !== filtro) return false;
         if (q && normal(f.nombre).indexOf(q) < 0) return false;
         return true;
       });
@@ -224,12 +312,19 @@
       visibles.forEach((f, i) => {
         const b = document.createElement("button");
         b.type = "button";
-        b.className = "foto";
+        b.className = "foto" + (f.tipo === "video" ? " es-video" : "");
         const img = document.createElement("img");
         img.loading = "lazy";
-        img.alt = "Foto de " + f.nombre;
+        img.alt = (f.tipo === "video" ? "Video de " : "Foto de ") + f.nombre;
         img.onload = () => img.classList.add("lista");
+        img.onerror = () => { img.style.display = "none"; }; // video aún procesándose en Drive
         img.src = mini(f.id);
+        if (f.tipo === "video") {
+          const etq = document.createElement("span");
+          etq.className = "etq-video";
+          etq.textContent = "Video";
+          b.appendChild(etq);
+        }
         const pie = document.createElement("div");
         pie.className = "pie-foto";
         pie.textContent = f.nombre;
@@ -239,7 +334,7 @@
       });
 
       const n = visibles.length;
-      $("resumen").textContent = n === 1 ? "1 foto" : n + " fotos";
+      $("resumen").textContent = n === 1 ? "1 archivo" : n + " archivos";
       $("vacio").hidden = n > 0;
       $("vacioTxt").textContent = fotos.length ? "No hay fotos con este filtro" : "Aún no hay fotos";
     }
@@ -249,12 +344,19 @@
       actual = i;
       const f = visibles[i];
       if (!f) return;
-      $("visorImg").src = mini(f.id);         // se ve rápido…
-      const hd = new Image();                  // …y luego en alta calidad
-      hd.onload = () => { if (visibles[actual] === f) $("visorImg").src = hd.src; };
-      hd.src = grande(f.id);
+      const esVid = f.tipo === "video";
+      $("visorVideo").hidden = !esVid;
+      $("visor").classList.toggle("video", esVid);
+      $("visorImg").hidden = esVid;
+      $("visorVideo").src = esVid ? reproductor(f.id) : "about:blank";
+      if (!esVid) {
+        $("visorImg").src = mini(f.id);         // se ve rápido…
+        const hd = new Image();                  // …y luego en alta calidad
+        hd.onload = () => { if (visibles[actual] === f) $("visorImg").src = hd.src; };
+        hd.src = grande(f.id);
+      }
       $("visorQuien").innerHTML = "";
-      $("visorQuien").append("Foto de " + f.nombre);
+      $("visorQuien").append((esVid ? "Video de " : "Foto de ") + f.nombre);
       const s = document.createElement("span");
       const fecha = new Date(f.fecha);
       s.textContent = (f.reto ? f.reto + " · " : "") + (isNaN(fecha) ? "" : fecha.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }));
@@ -264,7 +366,7 @@
       $("visor").classList.add("abierto");
       document.body.style.overflow = "hidden";
     }
-    function cerrar() { $("visor").classList.remove("abierto"); document.body.style.overflow = ""; actual = -1; }
+    function cerrar() { $("visorVideo").src = "about:blank"; $("visor").classList.remove("abierto"); document.body.style.overflow = ""; actual = -1; }
     function mover(d) { if (actual < 0 || !visibles.length) return; abrir((actual + d + visibles.length) % visibles.length); }
 
     $("visorCerrar").addEventListener("click", cerrar);
@@ -277,12 +379,44 @@
       if (e.key === "ArrowRight") mover(1);
     });
     let x0 = null;
-    $("visor").addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    $("visor").addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true }); // en videos, usar las flechas ‹ ›
     $("visor").addEventListener("touchend", (e) => {
       if (x0 === null) return;
       const dx = e.changedTouches[0].clientX - x0;
       if (Math.abs(dx) > 50) mover(dx < 0 ? 1 : -1);
       x0 = null;
+    });
+
+    // ---------- Menú ----------
+    const urlInvitados = B.urlPublica || (location.origin + location.pathname.replace(/galeria\.html$/, ""));
+    $("menuUrl").textContent = urlInvitados;
+    const textoWhatsapp = "¡Hola! Comparte tus fotos y videos de la boda de " + B.novia + " & " + B.novio +
+      ". Abre este link, no necesitas descargar nada: " + urlInvitados;
+    $("menuWhatsapp").href = "https://wa.me/?text=" + encodeURIComponent(textoWhatsapp);
+    let qrHecho = false;
+    function abrirMenu() {
+      if (!qrHecho && typeof QRCode === "function") {
+        new QRCode($("menuQr"), { text: urlInvitados, width: 360, height: 360, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+        qrHecho = true;
+      }
+      document.body.classList.add("menu-abierto");
+      $("menu").setAttribute("aria-hidden", "false");
+      $("abrirMenu").setAttribute("aria-expanded", "true");
+    }
+    function cerrarMenu() {
+      document.body.classList.remove("menu-abierto");
+      $("menu").setAttribute("aria-hidden", "true");
+      $("abrirMenu").setAttribute("aria-expanded", "false");
+    }
+    $("abrirMenu").addEventListener("click", abrirMenu);
+    $("cerrarMenu").addEventListener("click", cerrarMenu);
+    $("velo").addEventListener("click", cerrarMenu);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && actual < 0) cerrarMenu(); });
+    $("menuCopiar").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(urlInvitados); }
+      catch (e) { window.prompt("Copia este link:", urlInvitados); return; }
+      $("menuCopiar").textContent = "Link copiado";
+      setTimeout(() => { $("menuCopiar").textContent = "Copiar link"; }, 2000);
     });
 
     $("buscar").addEventListener("input", pintar);
