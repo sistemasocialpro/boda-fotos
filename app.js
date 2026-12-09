@@ -3,7 +3,7 @@
 
   const LADO_MAX = 2000;
   const CALIDAD = 0.8;
-  const REINTENTOS = 3;
+  const REINTENTOS = 5; // Google a veces falla unos segundos; se reintenta con calma
   const VIDEO_MAX_SEG = 120;                 // 2 minutos
   const VIDEO_MAX_BYTES = 600 * 1024 * 1024; // 600 MB
   const TROZO = 8 * 1024 * 1024;             // los videos se suben en partes de 8 MB
@@ -234,7 +234,7 @@
       } catch (err) {
         clearAllAnim(t);
         console.warn("Error al subir:", err);
-        if (intento < REINTENTOS) await esperar(1500 * (intento + 1));
+        if (intento < REINTENTOS) await esperar(2000 * (intento + 1));
       }
     }
     estado(t, "No se pudo subir. Revisa tu conexión.", 100, "error");
